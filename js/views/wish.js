@@ -960,7 +960,7 @@ function createListView(cfg) {
       schedule(tabNow());
     });
 
-    // ↓ / Enter: 아래 칸, ↑: 위 칸. Shift + Enter: 줄바꿈 (Ctrl/Alt/Cmd + Enter 는 아무 동작도 안 함)
+    // ↓ / Enter: 아래 칸, ↑: 위 칸. Shift + Enter: 줄바꿈 (폰 화면에서는 Enter 만으로 줄바꿈) (Ctrl/Alt/Cmd + Enter 는 아무 동작도 안 함)
     wrap.addEventListener('keydown', (e) => {
       const el = e.target.closest('textarea.cell');
       if (!el || e.isComposing || e.keyCode === 229) return;
@@ -973,7 +973,7 @@ function createListView(cfg) {
         dir = e.key === 'ArrowDown' ? 1 : -1;
       } else if (e.key === 'Enter') {
         if (e.ctrlKey || e.altKey || e.metaKey) { e.preventDefault(); return; }
-        if (e.shiftKey) {
+        if (e.shiftKey || isPhone()) {   // 폰에는 Shift 가 없으니 폰 화면에서는 그냥 Enter 가 줄바꿈
           if (!canEdit() || el.readOnly) return;
           e.preventDefault();
           if (el.maxLength > 0 && el.value.length - (el.selectionEnd - el.selectionStart) >= el.maxLength) return;

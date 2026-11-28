@@ -2043,7 +2043,7 @@
     });
 
     // 칸 안에서 ↓ / Enter: 아래 칸으로, ↑: 위 칸으로 (표가 따라 스크롤됨).
-    // Shift + Enter: 칸 안에서 줄바꿈. (Ctrl / Alt + Enter 는 아무 동작도 하지 않음) 여러 줄 칸에서는 ↑↓가 먼저 줄 사이를 움직이고, 맨 윗줄·맨 아랫줄에서만 다른 칸으로 넘어감.
+    // Shift + Enter: 칸 안에서 줄바꿈 (폰 화면에서는 Enter 만으로 줄바꿈, 다른 칸 이동은 칸을 눌러서). (Ctrl / Alt + Enter 는 아무 동작도 하지 않음) 여러 줄 칸에서는 ↑↓가 먼저 줄 사이를 움직이고, 맨 윗줄·맨 아랫줄에서만 다른 칸으로 넘어감.
     // 한글 조합 중에는 무시. 잠긴(대각선) 칸은 건너뜀. 본병/소분 칸은 ↑↓로 이동, Alt+↑↓ / Enter / Space 로 목록 열기.
     tbody.addEventListener('keydown', (e) => {
       const el = e.target.closest('.cell, .pick');
@@ -2060,7 +2060,7 @@
         dir = e.key === 'ArrowDown' ? 1 : -1;
       } else if (e.key === 'Enter' && !isPick) {
         if (e.ctrlKey || e.altKey || e.metaKey) { e.preventDefault(); return; }   // Ctrl/Alt/Cmd + Enter: 아무 동작도 하지 않음
-        if (e.shiftKey) {   // Shift + Enter: 줄바꿈
+        if (e.shiftKey || isPhone()) {   // Shift + Enter: 줄바꿈. 폰에는 Shift 가 없으니 폰 화면에서는 그냥 Enter 가 줄바꿈 (다른 칸으로는 눌러서 이동)
           if (!canEdit() || el.readOnly) return;
           e.preventDefault();
           if (el.maxLength > 0 && el.value.length - (el.selectionEnd - el.selectionStart) >= el.maxLength) return;
