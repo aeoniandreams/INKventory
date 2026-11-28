@@ -13,7 +13,7 @@
 //   · 상단 바 오른쪽의 [정렬] (보유 잉크와 같은 자리. WISH: 가나다순·회색 행은 맨 아래 / ARRIVALS: 얻은 날짜순, 오래된 것이 위), 선택한 행 위에 뜨는 [회색] [굵게] 창 (ARRIVALS 는 [굵게] 만)
 //   · 칸을 누르면 테두리 꼭짓점에 채우기 핸들(작은 원)이 나타나고, 아래로 끌면 같은 내용이 채워진다 (보유 잉크와 같음)
 //   · 표는 자기만의 스크롤 막대 없이 길게 펼쳐지고, 이 사이트 페이지의 스크롤 막대로 내려서 본다 (제목 줄은 상단 바 아래에 붙어 따라옴)
-//   · 처음 내용: 표가 모두 비어 있으면 아래에 [파일에서 불러오기] 가 나온다 (그 화면의 필드 이름으로 된 JSON 파일, 예: { wishInk: [...], wishPens: [...] }. 파일은 저장소에 올리지 않고 private/ 에 둔다)
+//   · 처음 내용: 지금 보는 표가 비어 있으면 아래에 [파일에서 불러오기] 가 나온다 (파일에 든 표 중 비어 있는 것만 채움.그 화면의 필드 이름으로 된 JSON 파일, 예: { wishInk: [...], wishPens: [...] }. 파일은 저장소에 올리지 않고 private/ 에 둔다)
 //   · 행 선택: 칸을 누르면 그 행이 선택된다. Shift 를 누르고 다른 칸을 누르면 그 사이 행이 모두 선택된다.
 (() => {
   'use strict';
@@ -233,7 +233,7 @@ function createListView(cfg) {
     const msg = root.querySelector('.exch-empty');
     const table = root.querySelector('table.grid');
     const imp = root.querySelector('.wish-import');
-    if (imp) imp.hidden = !(cfg.importFile && canEdit() && loadedOnce && TABS.every((x) => !data[x.id].some((r) => !isBlank(x, r))));
+    if (imp) imp.hidden = !(cfg.importFile && canEdit() && loadedOnce && !data[t.id].some((r) => !isBlank(t, r)));   // 지금 보는 표가 비어 있을 때 (다른 표에 내용이 있어도 됨)
     if (!loadedOnce) {
       wrap.hidden = true; msg.hidden = false;
       msg.textContent = loadState === 'error' ? '불러오지 못했습니다. 새로고침해 주세요.' : '불러오는 중…';
@@ -750,7 +750,7 @@ function createListView(cfg) {
   }
   window.addEventListener('scroll', () => updateHeadStick(), { passive: true });
 
-  // 잉크·만년필 표가 모두 비어 있을 때만 보이는 [파일에서 불러오기]: { wishInk: [...], wishPens: [...] } 모양의 JSON 파일로 처음 내용을 채운다
+  // 지금 보는 표가 비어 있을 때만 보이는 [파일에서 불러오기]: { wishInk: [...], wishPens: [...] } 모양의 JSON 파일로 처음 내용을 채운다 (파일에 든 표 중 비어 있는 것만 채우고, 이미 내용이 있는 표는 그대로)
   function setupImport(container) {
     const box = container.querySelector('.wish-import');
     const btn = box.querySelector('button');
@@ -766,10 +766,12 @@ function createListView(cfg) {
         try { json = JSON.parse(String(fr.result)); } catch (e) { json = null; }
         const hit = json && TABS.filter((t) => Array.isArray(json[t.field]));
         if (!hit || !hit.length) { showNotice('올바른 파일이 아닙니다. ({ ' + TABS.map((t) => '"' + t.field + '": [...]').join(', ') + ' } 모양이어야 합니다)', 5000); return; }
-        hit.forEach((t) => { data[t.id] = cleanRows(t, json[t.field]).filter((r) => !isBlank(t, r)); schedule(t, 0); });
+        const empty = hit.filter((t) => !data[t.id].some((r) => !isBlank(t, r)));     // 이미 내용이 있는 표는 덮어쓰지 않고, 비어 있는 표만 채운다
+        if (!empty.length) { showNotice('파일에 있는 표가 이미 채워져 있어 덮어쓰지 않았습니다.', 4000); return; }
+        empty.forEach((t) => { data[t.id] = cleanRows(t, json[t.field]).filter((r) => !isBlank(t, r)); schedule(t, 0); });
         clearSel();
         render();
-        showNotice('불러왔습니다.', 2500);
+        showNotice(empty.map((t) => t.label).join('·') + ' 표를 불러왔습니다.', 2500);
       };
       fr.readAsText(file);
     });
