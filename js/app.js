@@ -20,9 +20,10 @@
       ],
     },
     // (2차 카테고리 없이 누르면 바로 화면으로 들어가는 1차 카테고리는 route: '화면 주소' 로 쓴다)
-    // WISH: 관리자 모드에서만 보인다 (adminOnly). 일반 모드에서는 사이드바·시작 화면에 나오지 않고, 주소로 들어와도 시작 화면으로 돌려보낸다.
+    // (navRoute: 사이드바에서는 2차 카테고리 없이 이 화면으로 바로 이동한다. 시작 화면은 items 대로 잉크/만년필을 고르게 한다. 화면 안에서 잉크 ↔ 만년필을 바꿀 수 있다)
+    // WISH: 일반 모드에서도 보인다 (데이터는 공개 문서에 있고, 고치기는 관리자만).
     {
-      id: 'wish', label: 'WISH', icon: 'img/home/wish.png', adminOnly: true,
+      id: 'wish', label: 'WISH', icon: 'img/home/wish.png', navRoute: 'wish-ink',
       items: [
         { id: 'wish-ink', label: '잉크' },
         { id: 'wish-pen', label: '만년필' },
@@ -30,7 +31,7 @@
     },
     // ARRIVALS: 얻은 잉크·만년필과 얻은 날짜 목록 (관리자 모드에서만 보인다). 아이콘은 Lucide "package-plus" (lucide.dev, ISC 라이선스).
     {
-      id: 'arrivals', label: 'ARRIVALS', adminOnly: true,
+      id: 'arrivals', label: 'ARRIVALS', adminOnly: true, navRoute: 'arrivals-ink',
       iconSvg: '<path d="M12 22V12"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/>',
       items: [
         { id: 'arrivals-ink', label: '잉크' },
@@ -67,6 +68,12 @@
 
   function renderNav() {
     nav.innerHTML = visibleNav().map((g) => {
+      if (g.navRoute) {   // 사이드바에서는 바로 화면으로 (잉크 화면. 만년필은 화면 안에서 바꿈). 그 그룹의 어느 화면에 있어도 이 링크가 현재 위치로 표시된다
+        return `
+        <section class="nav__group" data-id="${g.id}">
+          <a class="nav__group-btn nav__group-btn--link" href="#/${g.navRoute}" data-id="${g.navRoute}" data-group="${g.id}"><span>${g.navLabel || g.label}</span></a>
+        </section>`;
+      }
       if (g.route) {
         return `
         <section class="nav__group" data-id="${g.id}">
@@ -105,7 +112,8 @@
   function markCurrent(id) {
     const found = findItem(id);
     nav.querySelectorAll('.nav__link, .nav__group-btn--link').forEach((a) => {
-      if (found && a.dataset.id === id) a.setAttribute('aria-current', 'page');
+      const here = a.dataset.group ? !!found && found.group.id === a.dataset.group : !!found && a.dataset.id === id;
+      if (here) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
   }
@@ -389,7 +397,7 @@
     if (ROUTE_ALIAS[id]) { location.replace('#/' + ROUTE_ALIAS[id]); return; }   // 예전 주소 → 새 주소
     const found = findItem(id);
 
-    // 관리자 전용 화면(WISH): 일반 모드면 시작 화면으로 돌려보낸다. 단, 관리자로 로그인해 둔 탭을 새로고침한 직후에는
+    // 관리자 전용 화면(ARRIVALS): 일반 모드면 시작 화면으로 돌려보낸다. 단, 관리자로 로그인해 둔 탭을 새로고침한 직후에는
     // 로그인 확인이 끝날 때까지 기다린다(끝나면 applyMode 가 다시 그린다).
     if (found && found.group.adminOnly && !isAdmin) {
       if (hintAtStart && !authResolved) {
@@ -431,7 +439,7 @@
     } else {
       pageTitle.textContent = 'HOME';
       document.title = 'INKventory';
-      // 시작 화면: 위쪽 소개 + 1차 카테고리(OWN / 잉팔잉사 / WISH) 네모. 네모나 이름을 누르면 2차 카테고리가 아래로 펼쳐진다 (잉팔잉사·WISH 는 2차가 없어 바로 이동)
+      // 시작 화면: 위쪽 소개 + 1차 카테고리(OWN / 잉팔잉사 / WISH / ARRIVALS) 네모. 네모나 이름을 누르면 2차 카테고리(잉크/만년필)가 아래로 펼쳐진다 (잉팔잉사는 2차가 없어 바로 이동)
       main.innerHTML = `
         <div class="hero view-enter">
           <div class="hero__mark" aria-hidden="true">

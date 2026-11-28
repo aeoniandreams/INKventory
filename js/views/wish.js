@@ -1,11 +1,13 @@
-// 표 목록 화면 (전체 화면 표, 관리자 모드 전용): WISH 와 ARRIVALS 가 같은 코드를 쓴다 (createListView 에 설정만 다르게).
-//   · WISH           : 사이드바·시작 화면의 WISH > 잉크 (#/wish-ink), 만년필 (#/wish-pen)
-//   · ARRIVALS   : ARRIVALS > 잉크 (#/arrivals-ink), 만년필 (#/arrivals-pen) — 얻은 잉크·만년필과 얻은 날짜
+// 표 목록 화면 (전체 화면 표): WISH 와 ARRIVALS 가 같은 코드를 쓴다 (createListView 에 설정만 다르게).
+//   · WISH       : 일반 모드에서도 보인다 (읽기만, 고치기는 관리자). 시작 화면의 WISH > 잉크 (#/wish-ink), 만년필 (#/wish-pen), 사이드바는 바로 잉크 화면
+//   · ARRIVALS   : 관리자 모드 전용. ARRIVALS > 잉크 (#/arrivals-ink), 만년필 (#/arrivals-pen) — 얻은 잉크·만년필과 얻은 날짜
 // 위쪽의 [잉크] [만년필] 두 박스로 표를 바꿔 본다 (박스를 누르면 화면 주소가 바뀌어 상단 바 제목·사이드바 표시가 함께 바뀐다).
-// 데이터: 관리자 전용 문서 inventory/inkPrivate 의 필드 (읽기·쓰기 모두 관리자만)
-//   · WISH  wishInk: [{brand, name, gray, bold}], wishPens: [{name, gray, bold}]
-//   · ARRIVALS  arrivalsInk: [{date, brand, name, place, gray, bold}], arrivalsPens: [{date, name, price, place, gray, bold}]  (구매처 = place, 구매 가격 = price)
-//   예전에 공개 문서(inventory/inkOwned)에 저장돼 있던 위시는 관리자가 WISH 를 처음 열 때 관리자 전용 문서로 옮기고 공개 문서에서는 지운다.
+// 데이터
+//   · WISH 는 공개 문서 inventory/inkOwned 의 필드 (누구나 읽고 관리자만 씀. 일반 모드는 공개 읽기 주소로 읽음)
+//       wishInk: [{brand, name, gray, bold}], wishPens: [{name, gray, bold}]
+//     예전에 관리자 전용 문서(inkPrivate)에 있던 위시는, 관리자가 WISH 를 열 때 공개 문서에 아직 없는 표만 공개 문서로 복사한다 (관리자 전용 문서의 것은 백업으로 남김).
+//   · ARRIVALS 는 관리자 전용 문서 inventory/inkPrivate 의 필드 (읽기·쓰기 모두 관리자만)
+//       arrivalsInk: [{date, brand, name, place, gray, bold}], arrivalsPens: [{date, name, price, place, gray, bold}]  (구매처 = place, 구매 가격 = price)
 // 보유 잉크 표와 같은 방식으로 고친다.
 //   · 칸을 고치면 자동 저장, 행과 행 사이에 마우스를 두면 나오는 아이콘으로 행 추가(폰은 행을 길게 눌러 위·아래에 행 추가), 우클릭(폰은 길게 누르기)으로 행 삭제
 //   · 상단 바 오른쪽의 [정렬] (보유 잉크와 같은 자리. WISH: 가나다순·회색 행은 맨 아래 / ARRIVALS: 얻은 날짜순, 오래된 것이 위), 선택한 행 위에 뜨는 [회색] [굵게] 창 (ARRIVALS 는 [굵게] 만)
@@ -17,8 +19,8 @@
   'use strict';
 
 function createListView(cfg) {
-  const DOC_PATH = ['inventory', 'inkPrivate'];     // 관리자 전용 문서 (위시를 저장하는 곳)
-  const PUBLIC_PATH = ['inventory', 'inkOwned'];    // 예전에 위시를 저장하던 공개 문서 (옮기기·지우기용)
+  const DOC_PATH = ['inventory', 'inkPrivate'];     // 관리자 전용 문서 (ARRIVALS 를 저장하는 곳. WISH 의 예전 위치이기도 함)
+  const PUBLIC_PATH = ['inventory', 'inkOwned'];    // 공개 문서 (WISH 를 저장하는 곳: 누구나 읽고 관리자만 씀)
   const MAX_ROWS = 300;
   const SAVE_DELAY = 600;
   const TABS = cfg.tabs;
@@ -116,45 +118,57 @@ function createListView(cfg) {
       return o;
     });
   }
-  async function readPublicWish() {
-    try {
-      const r = await fetch(publicUrl(), { cache: 'no-store' });
-      if (!r.ok) return {};
-      const fields = (await r.json()).fields || {};
-      const out = {};
-      TABS.forEach((t) => { const rows = decodeRows(fields[t.field]); if (rows) out[t.field] = rows; });
-      return out;
-    } catch (err) { return {}; }
+  // 공개 문서를 공개 읽기 주소(REST)로 읽는다. 일반 모드의 WISH 가 쓴다 (로그인 SDK 를 받지 않음). 문서가 아직 없으면(404) 빈 내용.
+  async function fetchPublicFields() {
+    const r = await fetch(publicUrl(), { cache: 'no-store' });
+    if (r.status === 404) return {};
+    if (!r.ok) throw new Error('public-read-' + r.status);
+    const fields = (await r.json()).fields || {};
+    const out = {};
+    TABS.forEach((t) => { const rows = decodeRows(fields[t.field]); if (rows) out[t.field] = rows; });
+    return out;
   }
+
+  // 저장 위치: cfg.publicDoc 이면 공개 문서(inkOwned, 누구나 읽고 관리자만 쓰기), 아니면 관리자 전용 문서(inkPrivate)
+  const savePath = () => (cfg.publicDoc ? PUBLIC_PATH : DOC_PATH);
 
   async function load() {
     if (loadState === 'loading') return;
     loadState = 'loading';
+    let asAdmin = false;
     try {
-      if (!isAdminMode()) throw new Error('admin-only');
-      const { db, doc, getDoc, setDoc, deleteField } = await INKFB.db();
-      const priv = doc(db, ...DOC_PATH);
-      const snap = await getDoc(priv);
-      const pd = snap.exists() ? snap.data() : {};
-      const rowsOf = (t) => (Array.isArray(pd[t.field]) ? pd[t.field] : null);
-      // 예전 공개 문서의 위시 → 관리자 전용 문서로 (관리자 전용 문서에 없는 표만 옮기고, 옮긴 뒤에 공개 문서에서 지운다)
-      const pub = cfg.migratePublic ? await readPublicWish() : {};
-      const moved = {};
-      TABS.forEach((t) => { if (!rowsOf(t) && pub[t.field]) moved[t.field] = pub[t.field]; });
-      if (Object.keys(moved).length) { await setDoc(priv, moved, { merge: true }); Object.assign(pd, moved); }
-      const stale = {};
-      TABS.forEach((t) => { if (pub[t.field] && rowsOf(t)) stale[t.field] = deleteField(); });
-      if (Object.keys(stale).length) { try { await setDoc(doc(db, ...PUBLIC_PATH), stale, { merge: true }); } catch (e) { /* 지우지 못해도 화면은 그대로 */ } }
+      asAdmin = isAdminMode();
+      let fields;                                        // { 필드이름: 행 배열 }
+      if (!asAdmin) {
+        if (!cfg.publicDoc) throw new Error('admin-only');
+        fields = await fetchPublicFields();              // 일반 모드: 읽기만
+      } else if (cfg.publicDoc) {
+        const { db, doc, getDoc, setDoc } = await INKFB.db();
+        const pubRef = doc(db, ...PUBLIC_PATH);
+        const [pubSnap, privSnap] = await Promise.all([getDoc(pubRef), getDoc(doc(db, ...DOC_PATH))]);
+        const pd = pubSnap.exists() ? pubSnap.data() : {};
+        const vd = privSnap.exists() ? privSnap.data() : {};
+        // 예전에 관리자 전용 문서에 있던 위시 → 공개 문서로 (공개 문서에 아직 없는 표만 복사. 관리자 전용 문서의 것은 지우지 않고 백업으로 남김)
+        const moved = {};
+        TABS.forEach((t) => { if (!Array.isArray(pd[t.field]) && Array.isArray(vd[t.field])) moved[t.field] = vd[t.field]; });
+        if (Object.keys(moved).length) { await setDoc(pubRef, moved, { merge: true }); Object.assign(pd, moved); }
+        fields = pd;
+      } else {
+        const { db, doc, getDoc } = await INKFB.db();
+        const snap = await getDoc(doc(db, ...DOC_PATH));
+        fields = snap.exists() ? snap.data() : {};
+      }
       for (const t of TABS) {
         if (dirty[t.id] || timers[t.id] !== null) continue;   // 아직 저장 안 된 내 수정이 있으면 덮어쓰지 않음
-        data[t.id] = cleanRows(t, rowsOf(t) || []).filter((r) => !isBlank(t, r));      // 빈 행은 두지 않는다 (행 추가는 따로 있음)
+        data[t.id] = cleanRows(t, Array.isArray(fields[t.field]) ? fields[t.field] : []).filter((r) => !isBlank(t, r));      // 빈 행은 두지 않는다 (행 추가는 따로 있음)
       }
       loadState = 'ready';
       loadedOnce = true;
-      fresh = true;
+      fresh = asAdmin;                                   // 고칠 수 있는 건 관리자로 최신 내용을 받은 뒤부터
     } catch (err) {
       loadState = 'error';
     }
+    if (root && loadState === 'ready' && isAdminMode() && !asAdmin) { loadState = 'idle'; load(); return; }   // 읽는 동안 관리자로 로그인했으면 관리자로 다시 받음
     if (root) { applyEditable(); if (loadState === 'error' && !loadedOnce) render(); }
   }
 
@@ -177,7 +191,7 @@ function createListView(cfg) {
     chain = chain.then(async () => {
       try {
         const { db, doc, setDoc } = await INKFB.withTimeout(INKFB.db());
-        await INKFB.withTimeout(setDoc(doc(db, ...DOC_PATH), { [t.field]: rows }, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
+        await INKFB.withTimeout(setDoc(doc(db, ...savePath()), { [t.field]: rows }, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
         saving--;
         if (!saving && !dirty.ink && !dirty.pen) setStatus('saved');
       } catch (err) {
@@ -1011,7 +1025,14 @@ function createListView(cfg) {
     showStatus();
   }
 
-  const onMode = () => { if (root) { if (isAdminMode()) { INKFB.db().catch(() => {}); } applyEditable(); } };
+  const onMode = () => {
+    if (!root) return;
+    if (isAdminMode()) {
+      INKFB.db().catch(() => {});
+      if (cfg.publicDoc && !fresh) { if (loadState !== 'loading') loadState = 'idle'; load(); }   // 일반 모드로 열어 둔 위시: 관리자로 최신 내용을 다시 받아야 고칠 수 있음
+    } else { fresh = false; }
+    applyEditable();
+  };
   return { mount, unmount, onMode };
 }
 
@@ -1019,7 +1040,7 @@ function createListView(cfg) {
 
   // WISH > 잉크 (#/wish-ink), WISH > 만년필 (#/wish-pen). 예전 주소 #/wish 는 app.js 가 #/wish-ink 로 보낸다.
   const wish = createListView({
-    route: 'wish', ariaLabel: '위시 표', migratePublic: true, importFile: true, sort: 'text',
+    route: 'wish', ariaLabel: '위시 표', publicDoc: true, importFile: true, sort: 'text',
     sortTitle: '가나다순으로 정렬 (회색 행은 맨 아래)',
     tabs: [
       { id: 'ink', label: '잉크', field: 'wishInk', empty: '등록된 위시 잉크가 없습니다.', cols: [
@@ -1036,7 +1057,7 @@ function createListView(cfg) {
 
   // ARRIVALS > 잉크 (#/arrivals-ink), 만년필 (#/arrivals-pen): 얻은 잉크·만년필과 얻은 날짜
   const arrivals = createListView({
-    route: 'arrivals', ariaLabel: '얻은 목록 표', migratePublic: false, importFile: true, sort: 'date', flags: ['bold'],
+    route: 'arrivals', ariaLabel: '얻은 목록 표', importFile: true, sort: 'date', flags: ['bold'],
     wide: true, naturalWidth: 860, zoomNote: true,   // 데스크톱에서는 보유 잉크 표처럼 넓게, 폰에서는 표 전체가 보이는 배율로 시작, 표 위에 확대·축소 안내
     sortTitle: '얻은 날짜순으로 정렬 (오래된 것이 위)',
     tabs: [
