@@ -11,7 +11,7 @@
 // 보유 잉크 표와 같은 방식으로 고친다.
 //   · 칸을 고치면 자동 저장, 행과 행 사이에 마우스를 두면 나오는 아이콘으로 행 추가(폰은 행을 길게 눌러 위·아래에 행 추가), 우클릭(폰은 길게 누르기)으로 행 삭제
 //   · 상단 바 오른쪽의 [정렬] (보유 잉크와 같은 자리. WISH: 가나다순·회색 행은 맨 아래 / ARRIVALS: 얻은 날짜순, 오래된 것이 위), 선택한 행 위에 뜨는 [회색] [굵게] 창 (ARRIVALS 는 [굵게] 만)
-//   · WISH: 회색 행은 표에서 빠져 표 맨 아래의 접은글 [회색 처리한 행 (N)] 안에 모인다 (열면 보임, 잉크·만년필 둘 다. 회색을 풀면 표의 맨 아래로 돌아옴)
+//   · WISH: 회색 행은 표에서 빠져 표 맨 아래의 접은글 [득잉 성공 (N) / 득펜 성공 (N)] 안에 모인다 (열면 보임, 잉크·만년필 둘 다. 회색을 풀면 표의 맨 아래로 돌아옴)
 //   · 칸을 누르면 테두리 꼭짓점에 채우기 핸들(작은 원)이 나타나고, 아래로 끌면 같은 내용이 채워진다 (보유 잉크와 같음)
 //   · 표는 자기만의 스크롤 막대 없이 길게 펼쳐지고, 이 사이트 페이지의 스크롤 막대로 내려서 본다 (제목 줄은 상단 바 아래에 붙어 따라옴)
 //   · 처음 내용: 지금 보는 표가 비어 있으면 아래에 [파일에서 불러오기] 가 나온다 (파일에 든 표 중 비어 있는 것만 채움.그 화면의 필드 이름으로 된 JSON 파일, 예: { wishInk: [...], wishPens: [...] }. 파일은 저장소에 올리지 않고 private/ 에 둔다)
@@ -215,7 +215,7 @@ function createListView(cfg) {
   window.addEventListener('online', () => { if (!saving) flushAll(); });      // 인터넷이 다시 연결되면 바로 저장
 
   // ── 표 그리기 ──
-  // 회색 행(WISH)은 표에서 빠져 표 맨 아래의 접은글 [회색 처리한 행 (N)] 안에 모인다. 접은글을 열면 보인다 (열어 둔 상태는 이 화면을 떠나면 닫힘).
+  // 회색 행(WISH)은 표에서 빠져 표 맨 아래의 접은글 [득잉 성공 (N) / 득펜 성공 (N)] 안에 모인다. 접은글을 열면 보인다 (열어 둔 상태는 이 화면을 떠나면 닫힘).
   // 행 번호가 이어지도록(보이는 표 = 앞쪽 행, 접은글 = 뒤쪽 행) 회색이 아닌 행을 앞, 회색 행을 뒤로 모아 둔다 (각각 지금 순서는 유지).
   const grayFold = (cfg.flags || ['gray', 'bold']).includes('gray');
   const foldOpen = { ink: false, pen: false };
@@ -276,7 +276,7 @@ function createListView(cfg) {
       if (foldIdx.length) {
         const open = !!foldOpen[t.id];
         fold.hidden = false;
-        fold.innerHTML = `<button type="button" class="fold-btn" aria-expanded="${open}"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>회색 처리한 행 (${foldIdx.length})</span></button>`
+        fold.innerHTML = `<button type="button" class="fold-btn" aria-expanded="${open}"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>${esc(t.foldLabel || '회색 처리한 행')} (${foldIdx.length})</span></button>`
           + (open ? `<table class="grid fold-grid">${colgroup}<tbody>${foldIdx.map((i) => rowHtml(t, rowsNow[i], i, edit)).join('')}</tbody></table>` : '');
       } else { fold.hidden = true; fold.innerHTML = ''; }
     }
@@ -411,7 +411,6 @@ function createListView(cfg) {
       clearSel();
       render();
       schedule(tabNow());
-      showNotice(on ? '회색 행은 표 맨 아래의 "회색 처리한 행"으로 모입니다.' : '회색을 풀어 표의 맨 아래로 옮겼습니다.', 3000);
       return;
     }
     const r = selRange();
@@ -963,7 +962,7 @@ function createListView(cfg) {
       location.hash = '#/' + cfg.route + '-' + b.dataset.tab;    // 주소·상단 바 제목·사이드바 표시가 함께 바뀌도록 화면 주소를 바꾼다 (표 자료는 이미 받아 둔 것을 그대로 씀)
     });
 
-    wrap.addEventListener('click', (e) => {          // 표 맨 아래 [회색 처리한 행 (N)]: 접었다 펼치기
+    wrap.addEventListener('click', (e) => {          // 표 맨 아래 [득잉 성공 (N) / 득펜 성공 (N)]: 접었다 펼치기
       if (!e.target.closest('.fold-btn')) return;
       foldOpen[tab] = !foldOpen[tab];
       clearSel();
@@ -1090,11 +1089,11 @@ function createListView(cfg) {
     route: 'wish', ariaLabel: '위시 표', publicDoc: true, importFile: true, sort: 'text',
     sortTitle: '가나다순으로 정렬 (회색 행은 맨 아래)',
     tabs: [
-      { id: 'ink', label: '잉크', field: 'wishInk', empty: '등록된 위시 잉크가 없습니다.', cols: [
+      { id: 'ink', label: '잉크', field: 'wishInk', foldLabel: '득잉 성공', empty: '등록된 위시 잉크가 없습니다.', cols: [
         { k: 'brand', label: '브랜드명', w: 40, max: 100 },
         { k: 'name', label: '잉크명', w: 60, max: 100 },
       ] },
-      { id: 'pen', label: '만년필', field: 'wishPens', empty: '등록된 위시 만년필이 없습니다.', cols: [
+      { id: 'pen', label: '만년필', field: 'wishPens', foldLabel: '득펜 성공', empty: '등록된 위시 만년필이 없습니다.', cols: [
         { k: 'name', label: '제품명', w: 100, max: 100 },
       ] },
     ],
