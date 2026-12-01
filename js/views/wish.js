@@ -1,6 +1,8 @@
 // 표 목록 화면 (전체 화면 표): WISH 와 ARRIVALS 가 같은 코드를 쓴다 (createListView 에 설정만 다르게).
 //   · WISH       : 일반 모드에서도 보인다 (읽기만, 고치기는 관리자). 시작 화면의 WISH > 잉크 (#/wish-ink), 만년필 (#/wish-pen), 사이드바는 바로 잉크 화면
 //   · ARRIVALS   : 관리자 모드 전용. ARRIVALS > 잉크 (#/arrivals-ink), 만년필 (#/arrivals-pen) — 얻은 잉크·만년필과 얻은 날짜
+//   · OWN > 만년필 (#/pen-owned): 보유 만년필 한 표 (탭·회색·굵게·채우기 핸들 없음). 일반 모드에서도 보이고, 가격 열은 관리자 모드에서만 보인다.
+//       공개 문서 inkOwned 의 ownPens: [{id, name, nib, note}], 가격은 관리자 전용 문서 inkPrivate 의 ownPensPrice: { 행 id: 가격 }
 // 위쪽의 [잉크] [만년필] 두 박스로 표를 바꿔 본다 (박스를 누르면 화면 주소가 바뀌어 상단 바 제목·사이드바 표시가 함께 바뀐다).
 // 데이터
 //   · WISH 는 공개 문서 inventory/inkOwned 의 필드 (누구나 읽고 관리자만 씀. 일반 모드는 공개 읽기 주소로 읽음)
@@ -38,15 +40,29 @@ function createListView(cfg) {
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const str = (v, n) => String(v == null ? '' : v).slice(0, n);
-  const blankRow = (t) => { const o = {}; t.cols.forEach((c) => { o[c.k] = ''; }); o.gray = false; o.bold = false; return o; };
+  // 행마다 고유 번호(id)가 필요한 표(보유 만년필: 가격을 관리자 전용 문서에 이 번호로 따로 저장)
+  const newId = () => 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const noFlags = !!cfg.flags && !cfg.flags.length;                 // 회색·굵게 표시를 쓰지 않는 표 (보유 만년필)
+  const blankRow = (t) => { const o = {}; t.cols.forEach((c) => { o[c.k] = ''; }); o.gray = false; o.bold = false; if (cfg.rowIds) o.id = newId(); return o; };
   const isBlank = (t, r) => !t.cols.some((c) => String(r[c.k] || '').trim());
   const cleanRows = (t, rows) => (Array.isArray(rows) ? rows : []).slice(0, MAX_ROWS).map((r) => {
     const o = {};
     t.cols.forEach((c) => { o[c.k] = str(r && r[c.k], c.max); });
-    o.gray = !!(r && r.gray === true);
-    o.bold = !!(r && r.bold === true);
+    o.gray = !noFlags && !!(r && r.gray === true);
+    o.bold = !noFlags && !!(r && r.bold === true);
+    if (cfg.rowIds) o.id = str(r && r.id, 40) || newId();
     return o;
   });
+  // 공개 문서에 저장할 행 (관리자 전용 열은 뺌: 보유 만년필의 가격은 관리자 전용 문서에 따로 저장)
+  const saveRow = (t, r) => {
+    const o = {};
+    t.cols.forEach((c) => { if (!c.priv) o[c.k] = r[c.k]; });
+    if (cfg.rowIds) o.id = r.id;
+    if (!noFlags) { o.gray = r.gray; o.bold = r.bold; }
+    return o;
+  };
+  // 지금 모드에서 보이는 열 (adminOnly 열은 관리자 모드에서만)
+  const visCols = (t) => t.cols.filter((c) => !c.adminOnly || isAdminMode());
 
   const isAdminMode = () => document.documentElement.dataset.mode === 'admin';
 
@@ -140,6 +156,7 @@ function createListView(cfg) {
     try {
       asAdmin = isAdminMode();
       let fields;                                        // { 필드이름: 행 배열 }
+      let privD = {};                                    // 관리자 전용 문서의 값 (보유 만년필의 가격)
       if (!asAdmin) {
         if (!cfg.publicDoc) throw new Error('admin-only');
         fields = await fetchPublicFields();              // 일반 모드: 읽기만
@@ -154,6 +171,7 @@ function createListView(cfg) {
         TABS.forEach((t) => { if (!Array.isArray(pd[t.field]) && Array.isArray(vd[t.field])) moved[t.field] = vd[t.field]; });
         if (Object.keys(moved).length) { await setDoc(pubRef, moved, { merge: true }); Object.assign(pd, moved); }
         fields = pd;
+        privD = vd;
       } else {
         const { db, doc, getDoc } = await INKFB.db();
         const snap = await getDoc(doc(db, ...DOC_PATH));
@@ -161,7 +179,13 @@ function createListView(cfg) {
       }
       for (const t of TABS) {
         if (dirty[t.id] || timers[t.id] !== null) continue;   // 아직 저장 안 된 내 수정이 있으면 덮어쓰지 않음
-        data[t.id] = cleanRows(t, Array.isArray(fields[t.field]) ? fields[t.field] : []).filter((r) => !isBlank(t, r));      // 빈 행은 두지 않는다 (행 추가는 따로 있음)
+        let src = Array.isArray(fields[t.field]) ? fields[t.field] : [];
+        const priv = t.privField && t.cols.find((c) => c.priv);
+        if (priv) {                                      // 가격 같은 관리자 전용 열: 관리자 전용 문서의 { 행 번호: 값 } 을 행에 붙임
+          const m = (privD[t.privField] && typeof privD[t.privField] === 'object') ? privD[t.privField] : {};
+          src = src.map((r) => Object.assign({}, r, { [priv.k]: m[r && r.id] || '' }));
+        }
+        data[t.id] = cleanRows(t, src).filter((r) => !isBlank(t, r));      // 빈 행은 두지 않는다 (행 추가는 따로 있음)
       }
       loadState = 'ready';
       loadedOnce = true;
@@ -192,7 +216,13 @@ function createListView(cfg) {
     chain = chain.then(async () => {
       try {
         const { db, doc, setDoc } = await INKFB.withTimeout(INKFB.db());
-        await INKFB.withTimeout(setDoc(doc(db, ...savePath()), { [t.field]: rows }, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
+        await INKFB.withTimeout(setDoc(doc(db, ...savePath()), { [t.field]: rows.map((r) => saveRow(t, r)) }, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
+        const priv = t.privField && t.cols.find((c) => c.priv);
+        if (priv) {                                    // 관리자 전용 열(가격)은 관리자 전용 문서에 { 행 번호: 값 } 으로 (이 필드만 통째로 바꿈)
+          const m = {};
+          rows.forEach((r) => { if (r[priv.k]) m[r.id] = r[priv.k]; });
+          await INKFB.withTimeout(setDoc(doc(db, ...DOC_PATH), { [t.privField]: m }, { mergeFields: [t.privField] }));
+        }
         saving--;
         if (!saving && !dirty.ink && !dirty.pen) setStatus('saved');
       } catch (err) {
@@ -229,7 +259,7 @@ function createListView(cfg) {
   function rowHtml(t, r, i, edit) {
     const cls = [r.gray ? 'is-gray' : '', r.bold ? 'is-bold' : ''].filter(Boolean).join(' ');
     let h = `<tr data-i="${i}"${cls ? ` class="${cls}"` : ''}>`;
-    t.cols.forEach((c) => {
+    visCols(t).forEach((c) => {
       h += `<td class="c-text"><div class="cell-wrap" data-v="${esc(r[c.k])}"><textarea class="cell" rows="1" data-k="${c.k}" maxlength="${c.max}" aria-label="${esc(c.label)} ${i + 1}행" autocomplete="off" spellcheck="false"${edit ? '' : ' readonly tabindex="-1"'}>${esc(r[c.k])}</textarea></div></td>`;
     });
     return h + '</tr>';
@@ -263,13 +293,14 @@ function createListView(cfg) {
       return;
     }
     wrap.hidden = false; msg.hidden = true;
-    const total = t.cols.reduce((n, c) => n + c.w, 0);
+    const cols = visCols(t);
+    const total = cols.reduce((n, c) => n + c.w, 0);
     const top = wrap.scrollTop;
     const mainIdx = shown.filter((i) => !(grayFold && rowsNow[i].gray));
     const foldIdx = grayFold ? shown.filter((i) => rowsNow[i].gray) : [];     // 회색 행은 표 맨 아래의 접은글로
-    const colgroup = `<colgroup>${t.cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join('')}</colgroup>`;
+    const colgroup = `<colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join('')}</colgroup>`;
     table.innerHTML = colgroup
-      + `<thead><tr>${t.cols.map((c) => `<th scope="col">${esc(c.label)}</th>`).join('')}</tr></thead>`
+      + `<thead><tr>${cols.map((c) => `<th scope="col">${esc(c.label)}</th>`).join('')}</tr></thead>`
       + `<tbody>${mainIdx.map((i) => rowHtml(t, rowsNow[i], i, edit)).join('')}</tbody>`;
     const fold = root.querySelector('.fold');
     if (fold) {
@@ -378,6 +409,7 @@ function createListView(cfg) {
   }
   function setupPop() {
     teardownPop();
+    if (noFlags) return;                                   // 회색·굵게를 쓰지 않는 표(보유 만년필)에는 선택 창이 없다
     pop = document.createElement('div');
     pop.className = 'wish-pop';
     pop.setAttribute('role', 'toolbar');
@@ -714,6 +746,7 @@ function createListView(cfg) {
     fillHandle = container.querySelector('.fill-handle');
     fillSel = null;
     fillDrag = null;
+    if (!fillBox || !fillHandle) { fillBox = fillHandle = null; return; }      // 채우기 핸들을 쓰지 않는 표(보유 만년필)
 
     function updateTarget() {
       const tbody = wrap.querySelector('tbody');
@@ -931,16 +964,16 @@ function createListView(cfg) {
         <div class="table-area view-enter">
           <span class="zoom-hint" aria-hidden="true"></span>
           <button class="row-add" type="button" title="행 추가" aria-label="이 위치에 행 추가">${ROW_ADD_ICON}</button>
-          <div class="wish-tabs" role="tablist" aria-label="잉크 / 만년필">
+          ${TABS.length > 1 ? `<div class="wish-tabs" role="tablist" aria-label="잉크 / 만년필">
             ${TABS.map((t) => `<button class="notice-tab" type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${t.label}</button>`).join('')}
-          </div>
+          </div>` : ''}
           ${cfg.zoomNote ? '<p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p>' : ''}
           <div class="exch-empty" hidden></div>
           <div class="table-wrap" tabindex="0" role="region" aria-label="${cfg.ariaLabel}">
             <table class="grid"></table>
             <div class="fold" hidden></div>
-            <div class="sel-box" hidden></div>
-            <button class="fill-handle" type="button" tabindex="-1" aria-label="아래로 끌어서 채우기" hidden></button>
+            ${cfg.noFill ? '' : `<div class="sel-box" hidden></div>
+            <button class="fill-handle" type="button" tabindex="-1" aria-label="아래로 끌어서 채우기" hidden></button>`}
           </div>
           <div class="wish-import" hidden>
             <button class="btn" type="button">파일에서 불러오기</button>
@@ -956,7 +989,8 @@ function createListView(cfg) {
     setupImport(container);
     const wrap = container.querySelector('.table-wrap');
 
-    container.querySelector('.wish-tabs').addEventListener('click', (e) => {
+    const tabsEl = container.querySelector('.wish-tabs');
+    if (tabsEl) tabsEl.addEventListener('click', (e) => {
       const b = e.target.closest('.notice-tab');
       if (!b || b.dataset.tab === tab) return;
       location.hash = '#/' + cfg.route + '-' + b.dataset.tab;    // 주소·상단 바 제목·사이드바 표시가 함께 바뀌도록 화면 주소를 바꾼다 (표 자료는 이미 받아 둔 것을 그대로 씀)
@@ -1123,4 +1157,21 @@ function createListView(cfg) {
   });
   window.INKVENTORY_VIEWS['arrivals-ink'] = { mount: (c) => arrivals.mount(c, 'ink'), unmount: arrivals.unmount, onMode: arrivals.onMode };
   window.INKVENTORY_VIEWS['arrivals-pen'] = { mount: (c) => arrivals.mount(c, 'pen'), unmount: arrivals.unmount, onMode: arrivals.onMode };
+
+  // OWN > 만년필 (#/pen-owned): 보유 만년필 한 표 (탭 없음). 일반 모드에서도 보이고, 가격 열은 관리자 모드에서만 보인다.
+  // 회색·굵게·채우기 핸들은 없다. 행 번호(id)가 있고, 가격은 관리자 전용 문서에 { 행 번호: 가격 } 으로 따로 저장한다.
+  const pens = createListView({
+    route: 'pen-owned', ariaLabel: '보유 만년필 표', publicDoc: true, rowIds: true, importFile: true, sort: 'text', flags: [], noFill: true,
+    wide: true, naturalWidth: 760, zoomNote: true,
+    sortTitle: '가나다순으로 정렬',
+    tabs: [
+      { id: 'pen', label: '만년필', field: 'ownPens', privField: 'ownPensPrice', empty: '등록된 만년필이 없습니다.', cols: [
+        { k: 'name', label: '제작사 / 제품명', w: 56, max: 200 },
+        { k: 'nib', label: '촉', w: 8, max: 40 },
+        { k: 'price', label: '가격', w: 8, max: 40, adminOnly: true, priv: true },
+        { k: 'note', label: '비고', w: 28, max: 300 },
+      ] },
+    ],
+  });
+  window.INKVENTORY_VIEWS['pen-owned'] = { mount: (c) => pens.mount(c, 'pen'), unmount: pens.unmount, onMode: pens.onMode };
 })();
