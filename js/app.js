@@ -20,7 +20,7 @@
       ],
     },
     // (2차 카테고리 없이 누르면 바로 화면으로 들어가는 1차 카테고리는 route: '화면 주소' 로 쓴다)
-    // (navRoute: 사이드바에서는 2차 카테고리 없이 이 화면으로 바로 이동한다. 시작 화면은 items 대로 잉크/만년필을 고르게 한다. 화면 안에서 잉크 ↔ 만년필을 바꿀 수 있다)
+    // (navRoute: 사이드바와 시작 화면 모두 2차 카테고리 없이 이 화면으로 바로 이동한다. 화면 안에서 잉크 ↔ 만년필을 바꿀 수 있다)
     // WISH: 일반 모드에서도 보인다 (데이터는 공개 문서에 있고, 고치기는 관리자만).
     {
       id: 'wish', label: 'WISH', icon: 'img/home/wish.png', navRoute: 'wish-ink',
@@ -372,16 +372,17 @@
     return null;
   }
 
-  // 시작 화면의 1차 카테고리 네모 (NAV 에서 만든다). 2차 카테고리가 있으면 네모·이름이 펼침 버튼, 없으면(WISH) 바로 이동하는 링크.
+  // 시작 화면의 1차 카테고리 네모 (NAV 에서 만든다). 2차 카테고리가 있으면 네모·이름이 펼침 버튼, 없거나 navRoute 가 있으면(WISH·ARRIVALS) 바로 이동하는 링크.
   function homeCatHtml(g) {
     const name = g.homeLabel || g.label;   // 시작 화면에서만 다른 이름을 쓸 수 있다 (상단 바·탭 제목·사이드바는 label)
     const img = g.iconSvg
       ? `<svg class="cat__icon cat__icon--svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.iconSvg}</svg>`
       : `<img class="cat__icon" src="${g.icon}?v=20261118g" alt="" width="62" height="62" draggable="false">`;
-    if (g.route) {
+    const to = g.route || g.navRoute;   // 2차 카테고리 없이 바로 이동 (WISH·ARRIVALS 는 잉크 화면으로. 만년필은 화면 안에서 바꿈)
+    if (to) {
       return `<div class="cat" data-id="${g.id}">
-        <a class="cat__tile" href="#/${g.route}" aria-label="${name}">${img}</a>
-        <a class="cat__title" href="#/${g.route}"><span>${name}</span></a>
+        <a class="cat__tile" href="#/${to}" aria-label="${name}">${img}</a>
+        <a class="cat__title" href="#/${to}"><span>${name}</span></a>
       </div>`;
     }
     const sid = 'cat-sub-' + g.id;
@@ -439,7 +440,7 @@
     } else {
       pageTitle.textContent = 'HOME';
       document.title = 'INKventory';
-      // 시작 화면: 위쪽 소개 + 1차 카테고리(OWN / 잉팔잉사 / WISH / ARRIVALS) 네모. 네모나 이름을 누르면 2차 카테고리(잉크/만년필)가 아래로 펼쳐진다 (잉팔잉사는 2차가 없어 바로 이동)
+      // 시작 화면: 위쪽 소개 + 1차 카테고리(OWN / 잉팔잉사 / WISH / ARRIVALS) 네모. OWN·잉팔잉사는 누르면 2차 카테고리가 아래로 펼쳐지고, WISH·ARRIVALS 는 바로 잉크 화면으로 이동
       main.innerHTML = `
         <div class="hero view-enter">
           <div class="hero__mark" aria-hidden="true">
