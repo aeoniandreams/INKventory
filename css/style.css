@@ -699,6 +699,22 @@ html[data-layout="normal"] .table-wrap { width: auto; max-width: 100%; }
 .is-trade .row-add { display: none; }
 /* 잉팔잉사에는 브랜드 목록(패널·폰의 오른쪽 사이드바)이 없다 → 표를 가운데에 */
 .is-trade .brand-panel { display: none; }
+/* 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열, wish.js 의 표를 끼워 넣음). 폭은 보유 잉크의 브랜드 표쯤(220px, 관리자 모드는 행 추가 아이콘 자리 21px 더).
+   표 두 개가 함께 가운데에 놓이고, 기타 표에 내용이 없는 일반 모드에서는 칸 자체를 없앤다. */
+.etc-area { display: none; }
+.is-trade .etc-area { display: block; flex: none; width: 220px; }
+html[data-layout="admin"] .is-trade .etc-area { width: 241px; }
+.is-trade .etc-area:has(.exch-empty:not([hidden])) { display: none; }
+.etc-area .wish-layout { max-width: none; margin: 0; }
+html[data-layout] .etc-area .wish-layout .table-area { margin-left: 0; }
+html[data-layout="normal"] .etc-area .wish-layout .table-area { padding-left: 0; }
+.is-trade .ink-layout { justify-content: center; }
+.is-trade .ink-layout > .table-area { flex: 0 1 auto; }
+@media (max-width: 800px) {          /* 폰: 잉팔잉사 표 아래에 기타 표를 이어 붙임 */
+  .is-trade .ink-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .is-trade .etc-area, html[data-layout="admin"] .is-trade .etc-area { order: 2; width: auto; }
+  .is-trade .ink-layout > .table-area { flex: none; }
+}
 .is-trade .pearl-btn { display: none !important; }              /* 펄 표시도 보유 잉크에서만 고침 */
 .is-trade .ink-layout { max-width: none; }
 .is-trade .table-area, html[data-layout="normal"] .is-trade .table-area { justify-content: center; }

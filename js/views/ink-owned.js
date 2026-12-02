@@ -1553,7 +1553,7 @@
   // 내용이 있는 칸을 선택하면 테두리 오른쪽 아래 꼭짓점에 작은 원이 나타난다.
   // 그 원을 누른 채 아래로 끌면, 지나간 칸에 선택한 칸과 같은 내용이 채워진다.
   // (끌어서 지나간 칸의 기존 내용은 덮어쓴다. 소분 행의 대각선 칸은 건너뛴다.)
-  let sel = null;       // { c: 열 번호, r0: 원본 행, r1: 마지막 행 }
+  let sel = null;       // { c: 열 번호, r0: 위쪽 행, r1: 아래쪽 행, src: 원본 행 }  (위로 끌면 원본이 r1, 아래로 끌면 r0)
   let drag = null;      // 끄는 중: { c, s, t, y }
   let selBox = null;
   let handle = null;
@@ -1622,7 +1622,7 @@
 
     // 핸들은 원본 칸에 내용이 있을 때만(잔량 칸은 제외). 표 가장자리 밖으로 삐져나가 스크롤이 생기지 않게 안쪽으로 맞춤
     const fillable = COLUMNS[sel.c].key !== 'level';
-    handle.hidden = !(fillable && !isEmptyValue(valueAt(sel.r0, sel.c)));
+    handle.hidden = !(fillable && !isEmptyValue(valueAt(sel.src, sel.c)));
     const zz = gridZoom();
     handle.style.left = Math.min(left + width, table.offsetWidth * zz - 5) + 'px';
     handle.style.top = Math.min(y + height, table.offsetHeight * zz - 5) + 'px';
@@ -1651,7 +1651,7 @@
   function selectCell(td) {
     if (!canEdit() || !td || !td.parentElement) return;
     if (!columnEditable(COLUMNS[td.cellIndex] && COLUMNS[td.cellIndex].key) || td.classList.contains('c-switch')) { clearSelection(); return; }   // 스위치 칸은 채우기 선택 대상이 아님
-    sel = { c: td.cellIndex, r0: td.parentElement.sectionRowIndex, r1: td.parentElement.sectionRowIndex };
+    sel = { c: td.cellIndex, r0: td.parentElement.sectionRowIndex, r1: td.parentElement.sectionRowIndex, src: td.parentElement.sectionRowIndex };
     positionSelection();
   }
 
@@ -1660,7 +1660,8 @@
     if (key === 'level' || !columnEditable(key)) return;   // 잔량 칸은 채우기 제외, 잉팔잉사에서는 소분 가능·가격만
     const val = valueAt(s, c);
     const tbody = tbodyEl();
-    for (let i = s + 1; i <= t; i++) {
+    const step = t >= s ? 1 : -1;                          // 아래로 끌면 원본 아래 행들, 위로 끌면 원본 위 행들을 채운다
+    for (let i = s + step; step > 0 ? i <= t : i >= t; i += step) {
       const tr = tbody.rows[i];
       if (!tr) break;
       if (COLUMNS[c].lockable && tr.classList.contains('is-sample')) continue; // 대각선 칸은 건너뜀
@@ -1830,16 +1831,21 @@
     function updateDragTarget() {
       const tbody = tbodyEl();
       const rel = drag.y - wrap.getBoundingClientRect().top - wrap.clientTop + wrap.scrollTop;   // 표 위쪽 기준
-      const t = Math.max(drag.s, Math.min(tbody.rows.length - 1, rowIndexAtRel(rel)));
-      if (t !== drag.t) { drag.t = t; sel = { c: drag.c, r0: drag.s, r1: t }; positionSelection(); }
+      const t = Math.max(0, Math.min(tbody.rows.length - 1, rowIndexAtRel(rel)));          // 원본 행보다 위로도 아래로도 끌 수 있다
+      if (t !== drag.t) { drag.t = t; sel = { c: drag.c, r0: Math.min(drag.s, t), r1: Math.max(drag.s, t), src: drag.s }; positionSelection(); }
     }
 
     function autoScroll() {
       if (!drag) return;
       const edge = 40;
       const vb = window.innerHeight;
+      const top = stickyTop(true);                                          // 고정된 상단 바·제목 줄 아래부터가 보이는 영역
       if (drag.y > vb - edge) {
         window.scrollBy(0, Math.min(28, (drag.y - (vb - edge)) / 2 + 4)); // 화면 아래쪽 가장자리에서는 페이지가 따라 내려감
+        updateDragTarget();
+        positionSelection();
+      } else if (drag.y < top + edge && window.scrollY > 0) {
+        window.scrollBy(0, -Math.min(28, (top + edge - drag.y) / 2 + 4)); // 위쪽 가장자리(제목 줄 근처)에서는 페이지가 따라 올라감
         updateDragTarget();
         positionSelection();
       }
@@ -1852,7 +1858,7 @@
       drag = null;
       cancelAnimationFrame(dragRaf);
       root.classList.remove('is-filling');
-      if (commit && d.t > d.s) applyFill(d.c, d.s, d.t);
+      if (commit && d.t !== d.s) applyFill(d.c, d.s, d.t);
       positionSelection();
     }
 
@@ -1860,7 +1866,7 @@
       if (!sel || !canEdit() || e.button > 0) return;
       e.preventDefault();
       try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 포인터를 못 잡아도 동작은 계속 */ }
-      drag = { c: sel.c, s: sel.r0, t: sel.r1, y: e.clientY };
+      drag = { c: sel.c, s: sel.src, t: sel.src === sel.r0 ? sel.r1 : sel.r0, y: e.clientY };
       root.classList.add('is-filling');
       closeMenu(false);
       dragRaf = requestAnimationFrame(autoScroll);
@@ -2039,6 +2045,7 @@
     });
   }
 
+  let etcMounted = false;       // 잉팔잉사 화면의 [기타] 표를 붙였는지
   function mount(container, which) {
     variant = which === 'trade' ? 'trade' : 'owned';
     root = container;
@@ -2051,6 +2058,7 @@
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
       <div class="ink-layout">
+      ${isTrade() ? '<aside class="etc-area" aria-label="기타 표"></aside>' : ''}
       <aside class="brand-panel" aria-label="브랜드별 잉크 개수">
         <div class="brand-panel__head">
           <span class="brand-panel__title">브랜드</span><span class="brand-panel__sum"></span>
@@ -2076,11 +2084,13 @@
             <tbody>${rowsHtml()}</tbody>
           </table>
           <div class="sel-box" hidden></div>
-          <button class="fill-handle" type="button" tabindex="-1" aria-label="아래로 끌어서 채우기" hidden></button>
+          <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>
         </div>
       </div>
       </div>`;
 
+    const etcBox = container.querySelector('.etc-area');          // 잉팔잉사 왼쪽의 [기타] 표 (wish.js 가 같은 방식으로 그림)
+    if (etcBox && window.INKVENTORY_ETC) { window.INKVENTORY_ETC.mount(etcBox); etcMounted = true; }
     const tbody = container.querySelector('tbody');
     menuEl = container.querySelector('.menu');
     menuFor = null;
@@ -2349,6 +2359,8 @@
   }
 
   function unmount() {
+    if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.unmount();
+    etcMounted = false;
     teardownBrandDrawer();
     zoomRefresh = null;
     barFit = null;
@@ -2421,6 +2433,6 @@
   window.INKVENTORY_VIEWS['ink-sale'] = {
     mount: (container) => mount(container, 'trade'),
     unmount,
-    onMode() { applyEditable(); },
+    onMode() { applyEditable(); if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.onMode(); },
   };
 })();

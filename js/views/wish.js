@@ -14,7 +14,8 @@
 //   · 칸을 고치면 자동 저장, 행과 행 사이에 마우스를 두면 나오는 아이콘으로 행 추가(폰은 행을 길게 눌러 위·아래에 행 추가), 우클릭(폰은 길게 누르기)으로 행 삭제
 //   · 상단 바 오른쪽의 [정렬] (보유 잉크와 같은 자리. WISH: 가나다순·회색 행은 맨 아래 / ARRIVALS: 얻은 날짜순, 오래된 것이 위), 선택한 행 위에 뜨는 [회색] [굵게] 창 (ARRIVALS 는 [굵게] 만)
 //   · WISH: 회색 행은 표에서 빠져 표 맨 아래의 접은글 [득잉 성공 (N) / 득펜 성공 (N)] 안에 모인다 (열면 보임, 잉크·만년필 둘 다. 회색을 풀면 표의 맨 아래로 돌아옴)
-//   · 칸을 누르면 테두리 꼭짓점에 채우기 핸들(작은 원)이 나타나고, 아래로 끌면 같은 내용이 채워진다 (보유 잉크와 같음)
+//   · 칸을 누르면 테두리 꼭짓점에 채우기 핸들(작은 원)이 나타나고, 위·아래로 끌면 같은 내용이 채워진다 (보유 잉크와 같음)
+//   · 잉팔잉사 화면(#/ink-sale) 왼쪽의 [기타] 표 (한 열): 같은 코드로 만든 또 하나의 표. 공개 문서 inkOwned 의 tradeEtc: [{text}]. 일반 모드에서도 보이고 고치기는 관리자. ink-owned.js 가 window.INKVENTORY_ETC 로 불러 쓴다
 //   · 표는 자기만의 스크롤 막대 없이 길게 펼쳐지고, 이 사이트 페이지의 스크롤 막대로 내려서 본다 (제목 줄은 상단 바 아래에 붙어 따라옴)
 //   · 처음 내용: 지금 보는 표가 비어 있으면 아래에 [파일에서 불러오기] 가 나온다 (파일에 든 표 중 비어 있는 것만 채움.그 화면의 필드 이름으로 된 JSON 파일, 예: { wishInk: [...], wishPens: [...] }. 파일은 저장소에 올리지 않고 private/ 에 둔다)
 //   · 행 선택: 칸을 누르면 그 행이 선택된다. Shift 를 누르고 다른 칸을 누르면 그 사이 행이 모두 선택된다.
@@ -322,7 +323,7 @@ function createListView(cfg) {
   function setupSortTop() {
     teardownSortTop();
     const bar = document.querySelector('.topbar');
-    if (!bar) return;
+    if (!bar || cfg.noSort) return;          // 정렬 버튼을 쓰지 않는 표(잉팔잉사의 기타)
     sortTopBtn = document.createElement('button');
     sortTopBtn.className = 'sort-btn';
     sortTopBtn.type = 'button';
@@ -666,7 +667,7 @@ function createListView(cfg) {
   // ── 칸 선택 + 채우기 핸들 (보유 잉크와 같은 방식) ──
   // 칸에 커서가 있으면 그 칸 테두리 오른쪽 아래 꼭짓점에 작은 원이 나타난다 (칸에 내용이 있을 때만).
   // 그 원을 누른 채 아래로 끌면, 지나간 칸에 그 칸과 같은 내용이 채워진다 (같은 열, 기존 내용은 덮어씀).
-  let fillSel = null;      // { c: 열 번호, r0: 원본 행, r1: 마지막 행 } (행 번호는 rows 번호 = tr 의 data-i)
+  let fillSel = null;      // { c: 열 번호, r0: 위쪽 행, r1: 아래쪽 행, src: 원본 행 } (행 번호는 rows 번호 = tr 의 data-i). 위로 끌면 원본이 r1, 아래로 끌면 r0
   let fillDrag = null;     // 끄는 중: { c, s, t, y }
   let fillRaf = 0;
   let fillBox = null;
@@ -702,7 +703,7 @@ function createListView(cfg) {
     fillBox.style.cssText = `left:${left}px;top:${y}px;width:${width}px;height:${height}px`;
     fillBox.hidden = false;
     const key = tabNow().cols[fillSel.c].k;
-    const src = rowsOf()[fillSel.r0];
+    const src = rowsOf()[fillSel.src];
     fillHandle.hidden = !(src && String(src[key] || '') !== '');                       // 원본 칸에 내용이 있을 때만
     const zz = gridZoom();
     fillHandle.style.left = Math.min(left + width, table.offsetWidth * zz - 5) + 'px';    // 표 가장자리 밖으로 삐져나가 스크롤이 생기지 않게
@@ -729,7 +730,8 @@ function createListView(cfg) {
     const val = rows[s] ? String(rows[s][key] || '') : '';
     if (val === '') return;
     let changed = false;
-    for (let i = s + 1; i <= t; i++) {
+    const step = t >= s ? 1 : -1;                          // 아래로 끌면 원본 아래 행들, 위로 끌면 원본 위 행들을 채운다
+    for (let i = s + step; step > 0 ? i <= t : i >= t; i += step) {
       const r = rows[i];
       if (!r || r[key] === val) continue;
       r[key] = val;
@@ -753,15 +755,23 @@ function createListView(cfg) {
       if (!tbody || !tbody.rows.length) return;
       const rel = fillDrag.y - wrap.getBoundingClientRect().top - wrap.clientTop + wrap.scrollTop;   // 표 위쪽 기준
       const tr = tbody.rows[rowIndexAtRel(rel)];
-      const t = Math.max(fillDrag.s, Math.min(rowsOf().length - 1, Number(tr.dataset.i)));
-      if (t !== fillDrag.t) { fillDrag.t = t; fillSel = { c: fillDrag.c, r0: fillDrag.s, r1: t }; positionFill(); }
+      const t = Math.max(0, Math.min(rowsOf().length - 1, Number(tr.dataset.i)));          // 원본 행보다 위로도 아래로도 끌 수 있다
+      if (t !== fillDrag.t) { fillDrag.t = t; fillSel = { c: fillDrag.c, r0: Math.min(fillDrag.s, t), r1: Math.max(fillDrag.s, t), src: fillDrag.s }; positionFill(); }
     }
     function autoScroll() {
       if (!fillDrag) return;
       const edge = 40;
       const vb = window.innerHeight;
+      const bar = document.querySelector('.topbar');
+      const head = wrap.querySelector('thead th');
+      const stickN = parseFloat(window.getComputedStyle(wrap).getPropertyValue('--stick-n')) || 0;
+      const top = (bar ? bar.getBoundingClientRect().bottom : 0) + stickN + (head ? head.getBoundingClientRect().height : 0);   // 고정된 상단 바·제목 줄 아래부터가 보이는 영역
       if (fillDrag.y > vb - edge) {
         window.scrollBy(0, Math.min(28, (fillDrag.y - (vb - edge)) / 2 + 4));            // 화면 아래쪽 가장자리에서는 페이지가 따라 내려감
+        updateTarget();
+        positionFill();
+      } else if (fillDrag.y < top + edge && window.scrollY > 0) {
+        window.scrollBy(0, -Math.min(28, (top + edge - fillDrag.y) / 2 + 4));            // 위쪽 가장자리(제목 줄 근처)에서는 페이지가 따라 올라감
         updateTarget();
         positionFill();
       }
@@ -773,14 +783,14 @@ function createListView(cfg) {
       fillDrag = null;
       cancelAnimationFrame(fillRaf);
       root.classList.remove('is-filling');
-      if (commit && d.t > d.s) applyFill(d.c, d.s, d.t);
+      if (commit && d.t !== d.s) applyFill(d.c, d.s, d.t);
       positionFill();
     }
     fillHandle.addEventListener('pointerdown', (e) => {
       if (!fillSel || !canEdit() || e.button > 0) return;
       e.preventDefault();
       try { fillHandle.setPointerCapture(e.pointerId); } catch (err) { /* 포인터를 못 잡아도 동작은 계속 */ }
-      fillDrag = { c: fillSel.c, s: fillSel.r0, t: fillSel.r1, y: e.clientY };
+      fillDrag = { c: fillSel.c, s: fillSel.src, t: fillSel.src === fillSel.r0 ? fillSel.r1 : fillSel.r0, y: e.clientY };
       root.classList.add('is-filling');
       closeCtx();
       fillRaf = requestAnimationFrame(autoScroll);
@@ -975,7 +985,7 @@ function createListView(cfg) {
             <table class="grid"></table>
             <div class="fold" hidden></div>
             ${cfg.noFill ? '' : `<div class="sel-box" hidden></div>
-            <button class="fill-handle" type="button" tabindex="-1" aria-label="아래로 끌어서 채우기" hidden></button>`}
+            <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>`}
           </div>
           <div class="wish-import" hidden>
             <button class="btn" type="button">파일에서 불러오기</button>
@@ -1017,7 +1027,7 @@ function createListView(cfg) {
       if (!tr || !canEdit()) return;
       const i = Number(tr.dataset.i);
       const td = e.target.closest('td');
-      if (td) { selCol = td.cellIndex; if (!fillDrag) fillSel = { c: td.cellIndex, r0: i, r1: i }; }
+      if (td) { selCol = td.cellIndex; if (!fillDrag) fillSel = { c: td.cellIndex, r0: i, r1: i, src: i }; }
       if (shiftHold && selA != null) setSel(selA, i); else setSel(i, i);
     });
     wrap.addEventListener('pointerdown', (e) => {
@@ -1182,4 +1192,15 @@ function createListView(cfg) {
     ],
   });
   window.INKVENTORY_VIEWS['pen-owned'] = { mount: (c) => pens.mount(c, 'pen'), unmount: pens.unmount, onMode: pens.onMode };
+
+  // 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열). 따로 주소가 없고, 잉팔잉사 화면(ink-owned.js)이 자기 왼쪽 칸에 끼워 넣는다. 회색·굵게·정렬 없이 글자 입력, 행 추가·삭제, 끌어서 채우기만.
+  const etc = createListView({
+    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, naturalWidth: 360,
+    tabs: [
+      { id: 'ink', label: '기타', field: 'tradeEtc', empty: '', cols: [
+        { k: 'text', label: '기타', w: 100, max: 300 },
+      ] },
+    ],
+  });
+  window.INKVENTORY_ETC = etc;
 })();
