@@ -208,7 +208,7 @@ button { font: inherit; color: inherit; }
 .placeholder p { margin: 0; color: var(--muted); }
 
 /* ── 표 화면 (보유 잉크) ─────────────────── */
-.main--table { --main-pl: var(--edge-l); padding: 20px var(--edge-r) 24px var(--main-pl); }   /* 보유 잉크: 왼쪽 넓게, 오른쪽 좁게 (화면 폭 비율) */
+.main--table { --main-pl: var(--edge-l); padding: 20px var(--edge-r) 24px var(--main-pl); --gap-n: 20; --stick-n: 21; }   /* --gap-n: 표 위 여백(px), --stick-n: 제목 행이 상단 바 아래에서 붙는 거리(px) = 처음 자리 그대로 */   /* 보유 잉크: 왼쪽 넓게, 오른쪽 좁게 (화면 폭 비율) */
 .main--table.is-trade { --main-pl: var(--edge); padding-right: var(--edge); }                  /* 잉팔잉사: 좌우 같은 여백 */
 @media (max-width: 800px) { .main--table { --main-pl: var(--edge); padding-right: var(--edge); } }   /* 폰: 좌우 같은 여백 */
 
@@ -268,7 +268,7 @@ button { font: inherit; color: inherit; }
 .brand-toggle { display: none; }
 .topbar__title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 801px) {
-  .brand-panel { position: sticky; top: calc(var(--topbar-h) + 12px); }   /* 표가 페이지와 함께 스크롤돼도 브랜드 목록은 따라온다 */
+  .brand-panel { position: sticky; top: calc(var(--topbar-h) + var(--gap-n, 12) * 1px); }   /* 표가 페이지와 함께 스크롤돼도 브랜드 목록은 따라온다 */
 }
 @media (max-width: 800px) {
   .brand-toggle { display: grid; }
@@ -342,13 +342,14 @@ button { font: inherit; color: inherit; }
 .grid th:last-child, .grid td:last-child { border-right: 0; }
 .grid tbody tr:last-child td { border-bottom: 0; }
 .grid thead th {
-  position: sticky; top: calc(var(--topbar-h) - 1px); z-index: 2;     /* 상단 바 바로 아래에 붙음 */
+  position: sticky; top: calc(var(--topbar-h) + var(--stick-n, 0) * 1px); z-index: 2;     /* 스크롤해도 처음 자리(상단 바 아래 표 위 여백만큼)에 붙어 있다 */
+  box-shadow: 0 calc(var(--stick-n, 0) * -1px) 0 var(--bg);                          /* 제목 행 위쪽 빈 곳은 바탕색으로 덮어 스크롤되는 행이 비쳐 보이지 않게 */
   height: 40px;
   background: #dfe7f7;
   font-size: 13px; font-weight: 700; color: var(--muted);
 }
 .grid td { height: 40px; }
-.grid tbody tr { scroll-margin-top: calc(var(--topbar-h) + 48px); scroll-margin-bottom: 16px; }   /* 키보드로 옮길 때 고정된 제목 줄에 가려지지 않게 */
+.grid tbody tr { scroll-margin-top: calc(var(--topbar-h) + var(--stick-n, 0) * 1px + 48px); scroll-margin-bottom: 16px; }   /* 키보드로 옮길 때 고정된 제목 줄에 가려지지 않게 */
 .grid td.c-text { padding: 0; }
 
 /* 글자 입력 칸: 평소엔 일반 글자처럼 보이고, 관리자 모드에서 누르면 입력 가능 */
@@ -602,7 +603,7 @@ html[data-layout="normal"] .grid tr.is-sample td.c-lockable { background-image: 
 .cell:disabled { color: var(--muted); cursor: default; opacity: 1; -webkit-text-fill-color: currentColor; }
 
 /* 소분 가능 알약 스위치: 꺼짐 = 펄 잉크 칸 색(#e6e9f1), 켜짐 = 본병 칩의 남색(#353c4a) */
-.grid td.c-switch { padding: 0; text-align: center; }
+.grid td.c-switch { padding: 0; text-align: center; position: relative; }
 .pill-switch {
   position: relative; display: inline-block; vertical-align: middle; width: 40px; height: 22px; margin: 0; padding: 0;
   border: 0; border-radius: 999px; background: #e6e9f1; cursor: pointer; transition: background-color .15s;
@@ -617,11 +618,12 @@ html[data-layout="normal"] .grid tr.is-sample td.c-lockable { background-image: 
 .pill-switch:disabled { cursor: default; }
 .pill-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* 데스크톱 관리자 보유 잉크: 브랜드 열을 20px 넓히고(180→200), 그만큼 잔량 열(남는 너비를 가져가는 열)의 최소 폭이 줄어든다 (205→185). 표 전체 너비는 그대로. */
-@media (min-width: 801px) { html[data-layout="admin"] main:not(.is-trade) col.col-brand { width: 200px !important; } }
+/* 데스크톱 관리자 보유 잉크: 브랜드 열을 40px 넓히고(180→220), 그만큼 잔량 열(남는 너비를 가져가는 열)의 최소 폭이 줄어든다 (205→165). 표 전체 너비는 그대로. */
+@media (min-width: 801px) { html[data-layout="admin"] main:not(.is-trade) col.col-brand { width: 220px !important; } }
 /* 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힘(기본) = 소분 가능·잉팔잉사·가격 열 숨김, 펼침(.fold-open) = 이 세 열 보임 + 비고 열 숨김.
    일반 모드·잉팔잉사 화면에는 접은글이 없다. 소분 가능 스위치 열은 일반 모드와 잉팔잉사에서는 보이지 않는다. */
-html[data-layout="normal"] .col-canPortion, .is-trade .col-canPortion { display: none; }
+.is-trade .col-canPortion { display: none; }                     /* 잉팔잉사 화면에는 소분 가능 열이 없다 */
+html[data-layout="normal"] main:not(.is-trade) .col-portions { display: none; }   /* 일반 모드의 보유 잉크: 잉팔잉사 열 대신 소분 가능 열(O 표시)이 보인다 */
 html[data-layout="normal"] .fold-bar .fold-btn { display: none; }        /* 일반 모드에는 접은글이 없고, 폰에서는 안내 문구만 이 줄에 남는다 */
 html[data-layout="normal"] .fold-bar { display: none; }
 @media (max-width: 800px) { html[data-layout="normal"] .fold-bar { display: flex; } }
@@ -679,10 +681,10 @@ html[data-layout="normal"] main:not(.is-trade) .col-price,   /* 가격은 잉팔
 html[data-layout="normal"] .col-kind,
 html[data-layout="normal"] .col-level { display: none; }
 html[data-layout="normal"] .grid { width: var(--normal-w); min-width: 0 !important; }
-html[data-layout="normal"] main:not(.is-trade) col.col-portions { width: 72px !important; }
-html[data-layout="normal"] main:not(.is-trade) th.col-portions { padding: 0 6px; text-align: center; line-height: 1.3; }   /* 좁아진 제목은 두 줄로 */
-html[data-layout="normal"] main:not(.is-trade) .grid td.col-portions .cell { color: transparent; -webkit-text-fill-color: transparent; }   /* 보유 잉크 일반 모드: 개수 대신 O (잉팔잉사는 개수를 그대로 보여 줌) */
-html[data-layout="normal"] main:not(.is-trade) .grid td.col-portions.has-val::after {
+html[data-layout="normal"] main:not(.is-trade) col.col-canPortion { width: 72px !important; }
+html[data-layout="normal"] main:not(.is-trade) th.col-canPortion { padding: 0 6px; text-align: center; line-height: 1.3; }   /* 좁아진 제목은 두 줄로 */
+html[data-layout="normal"] main:not(.is-trade) .pill-switch { display: none; }   /* 일반 모드에는 알약 스위치를 보이지 않고, 켜져 있으면 O 만 보인다 */
+html[data-layout="normal"] main:not(.is-trade) .grid td.col-canPortion.has-val::after {
   content: 'O'; position: absolute; inset: 0; display: grid; place-items: center;
   font-weight: 700; color: var(--accent); pointer-events: none;
 }
@@ -719,8 +721,8 @@ html[data-layout="normal"] .ink-layout {
 .zoom-hint.is-on { opacity: .92; }
 @media (max-width: 800px) {
   .grid { zoom: var(--tz, .46); }                                          /* 일반 모드·관리자 모드 모두 같은 확대·축소 */
-  .grid thead th { top: calc((var(--topbar-h) - 1px) / var(--tz, .46)); }       /* CSS zoom 은 길이도 배율만큼 줄이므로, 상단 바 아래 붙는 위치는 배율로 나눠서 화면 길이로 맞춘다 */
-  .grid tbody tr { scroll-margin-top: calc((var(--topbar-h) + 48px) / var(--tz, .46)); }
+  .grid thead th { top: calc((var(--topbar-h) + var(--stick-n, 0) * 1px) / var(--tz, .46)); box-shadow: 0 calc(var(--stick-n, 0) * -1px / var(--tz, .46)) 0 var(--bg); }       /* CSS zoom 은 길이도 배율만큼 줄이므로, 상단 바 아래 붙는 위치는 배율로 나눠서 화면 길이로 맞춘다 */
+  .grid tbody tr { scroll-margin-top: calc((var(--topbar-h) + var(--stick-n, 0) * 1px + 48px) / var(--tz, .46)); }
   .table-wrap { touch-action: pan-x pan-y; }                               /* 한 손가락 스크롤은 그대로, 두 손가락은 JS 가 처리 */
   html[data-layout="admin"] .grid { width: var(--admin-w, 1197px); min-width: 0 !important; }   /* 관리자 표는 열이 더 많음: 고정 너비를 배율로 줄이고 늘림 */
   html[data-layout="normal"] .table-area { justify-content: center; }
@@ -781,7 +783,7 @@ html[data-layout="normal"] .ink-layout {
 
 @media (max-width: 800px) {
   .main { padding-top: 32px; }
-  .main--table { padding-top: 12px; }         /* 표 화면(모든 표)은 폰에서 위 여백을 줄여 표를 더 위에서 시작 (표만 있는 화면도, 잉크/만년필 탭이 있는 화면도) */
+  .main--table { padding-top: 12px; --gap-n: 12; --stick-n: 13; }         /* 표 화면(모든 표)은 폰에서 위 여백을 줄여 표를 더 위에서 시작 (표만 있는 화면도, 잉크/만년필 탭이 있는 화면도) */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -897,6 +899,11 @@ html[data-layout] .wish-layout .table-area { padding-left: 0; display: block; }
 html[data-layout] .wish-layout .table-wrap { width: 100%; max-width: 100%; }
 html[data-layout] .wish-layout .grid { width: 100%; min-width: 0 !important; zoom: 1; }
 .wish-tabs { display: flex; gap: 8px; margin: 0 0 12px; }
+/* 잉크/만년필 선택 버튼이 있는 표(WISH, ARRIVALS): 선택 버튼도 스크롤해도 그 자리에 붙어 있고, 제목 행은 그 바로 아래에 붙는다.
+   위 여백은 선택 버튼 줄 안으로 옮겨(.has-tabs 는 위 패딩 0) 붙어 있는 동안에도 같은 모양이다. 제목 행이 붙는 거리(--stick-n)는 JS 가 선택 버튼 줄 높이로 정한다. */
+.main--table.has-tabs { padding-top: 0; }
+.wish-layout--tabs .wish-tabs { position: sticky; top: var(--topbar-h); z-index: 5; margin: 0; padding: calc(var(--gap-n, 12) * 1px) 0 12px; background: var(--bg); }
+.wish-layout--tabs .grid thead th { box-shadow: none; }
 .wish-tabs .notice-tab { font-size: 14px; }
 .wish-layout .exch-empty { padding: 48px 8px; color: var(--muted); font-size: 14px; text-align: center; }
 .wish-layout .exch-empty[hidden], .wish-layout .table-wrap[hidden] { display: none; }

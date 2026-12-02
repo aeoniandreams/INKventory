@@ -47,7 +47,7 @@
     { key: 'portions', label: '잉팔잉사 (5ml)', width: 82, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
     { key: 'price',    label: '가격',            width: 64, max: 50, lockable: true },      // 숫자 네 자리가 딱 맞는 너비
   ];
-  const colLabel = (c) => c.label;
+  const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
   const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
   const FOLD_HIDDEN_OPEN = ['note'];
@@ -55,14 +55,14 @@
   const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
-  const BAR_MIN_DESKTOP = 160; // 데스크톱 관리자 배치: 브랜드 열을 20px 넓힌 만큼 잔량 열이 좁아져 막대 최소 길이도 20px 줄임
+  const BAR_MIN_DESKTOP = 140; // 데스크톱 관리자 배치: 브랜드 열을 40px 넓힌 만큼 잔량 열이 좁아져 막대 최소 길이도 40px 줄임
   const MAX_BARS = 6;         // 한 칸에 둘 수 있는 막대(병) 수의 안전 상한. 보통은 3개 이내
   // 일반 모드 배치: 가격 열은 없애고, 잔량 열은 내용 없이 펄 칸 색으로 채운다. 소분 가능 열은 좁게(O 표시만). (CSS html[data-layout="normal"])
   const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
-  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'canPortion'];   // 일반 모드에서 없애는 열
+  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
   const adminW = () => (variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면 달라짐)
-  const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'portions' ? NORMAL_PORTIONS_W : c.width), 0);
+  const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'canPortion' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
   const NORMAL_TRADE_W = TRADE_ADMIN_W;   // 잉팔잉사는 일반 모드와 관리자 모드가 똑같이 보인다(소분 가능은 O 가 아니라 개수)
   const normalTableW = () => (variant === 'trade' ? NORMAL_TRADE_W : NORMAL_W);   // 지금 화면의 일반 모드 표 너비
@@ -479,8 +479,11 @@
     return typeof d.canPortion === 'boolean' ? d.canPortion : !String(d.kind || '').startsWith('소분');
   }
   function syncSwitch(tr) {
+    const on = canPortionOf(tr.dataset.id);
     const b = tr.querySelector('.pill-switch');
-    if (b) b.setAttribute('aria-checked', String(canPortionOf(tr.dataset.id)));
+    if (b) b.setAttribute('aria-checked', String(on));
+    const td = tr.querySelector('td.col-canPortion');
+    if (td) td.classList.toggle('has-val', on && !!String((data[tr.dataset.id] || {}).name || '').trim());      // 일반 모드에서는 스위치 대신 켜져 있을 때만(잉크명이 있는 행) O 를 그린다 (CSS .has-val)
   }
   function setCanPortion(tr, on) {
     const id = tr.dataset.id;
@@ -926,10 +929,13 @@
 
   // 표는 자기 스크롤 막대 없이 길게 펼쳐지고 페이지와 함께 스크롤된다. 상단 바 아래에 붙는 영역의 아래쪽 높이(화면 위쪽 기준).
   // withHead: 고정된 제목 줄까지 포함
+  // 제목 행이 상단 바 아래에서 붙는 거리(px). CSS 변수 --stick-n (css/style.css)
+  const stickN = (el) => (el ? parseFloat(window.getComputedStyle(el).getPropertyValue('--stick-n')) || 0 : 0);
   function stickyTop(withHead) {
     const bar = document.querySelector('.topbar');
     let y = bar ? bar.getBoundingClientRect().bottom : 0;
     const wrap = root && root.querySelector('.table-wrap');
+    y += stickN(wrap);                                   // 제목 행은 상단 바 바로 밑이 아니라 처음 자리(표 위 여백 아래)에 붙는다
     const head = wrap && wrap.querySelector('thead th');
     if (withHead && head) y += head.getBoundingClientRect().height;
     return y;
@@ -945,7 +951,7 @@
     const bar = document.querySelector('.topbar');
     const z = gridZoom();
     const wr = wrap.getBoundingClientRect();
-    const dy = Math.max(0, (bar ? bar.getBoundingClientRect().bottom - 1 : 0) - (wr.top + wrap.clientTop));
+    const dy = Math.max(0, (bar ? bar.getBoundingClientRect().bottom : 0) + stickN(wrap) - (wr.top + wrap.clientTop));
     const maxDy = Math.max(0, grid.getBoundingClientRect().height - head.getBoundingClientRect().height);
     wrap.style.setProperty('--hdr-y', (Math.min(dy, maxDy) / z) + 'px');
   }

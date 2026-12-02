@@ -811,7 +811,8 @@ function createListView(cfg) {
     const bar = document.querySelector('.topbar');
     const wr = wrap.getBoundingClientRect();
     const z = grid.offsetWidth ? grid.getBoundingClientRect().width / grid.offsetWidth : 1;
-    const dy = Math.max(0, (bar ? bar.getBoundingClientRect().bottom - 1 : 0) - (wr.top + wrap.clientTop));
+    const stickN = parseFloat(window.getComputedStyle(wrap).getPropertyValue('--stick-n')) || 0;      // 제목 행이 상단 바 아래에서 붙는 거리 (css/style.css)
+    const dy = Math.max(0, (bar ? bar.getBoundingClientRect().bottom : 0) + stickN - (wr.top + wrap.clientTop));
     const maxDy = Math.max(0, grid.getBoundingClientRect().height - head.getBoundingClientRect().height);
     wrap.style.setProperty('--hdr-y', (Math.min(dy, maxDy) / z) + 'px');
   }
@@ -956,11 +957,12 @@ function createListView(cfg) {
     if (which) tab = which;       // 사이드바·시작 화면의 'WISH > 잉크 / 만년필' 에 따라 처음 보이는 표
     root = container;
     container.classList.add('is-wish');
+    container.classList.toggle('has-tabs', TABS.length > 1);
     fresh = false;
     selA = selB = null;
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
-      <div class="wish-layout${cfg.wide ? ' wish-layout--wide' : ''}${cfg.boldFirstOnly ? ' wish-layout--bold-first' : ''}">
+      <div class="wish-layout${TABS.length > 1 ? ' wish-layout--tabs' : ''}${cfg.wide ? ' wish-layout--wide' : ''}${cfg.boldFirstOnly ? ' wish-layout--bold-first' : ''}">
         <div class="table-area view-enter">
           <span class="zoom-hint" aria-hidden="true"></span>
           <button class="row-add" type="button" title="행 추가" aria-label="이 위치에 행 추가">${ROW_ADD_ICON}</button>
@@ -990,6 +992,12 @@ function createListView(cfg) {
     const wrap = container.querySelector('.table-wrap');
 
     const tabsEl = container.querySelector('.wish-tabs');
+    if (tabsEl) {                      // 잉크/만년필 버튼 줄이 붙는 높이만큼 아래에 제목 행이 붙도록 거리를 정한다 (--stick-n)
+      const layoutEl = container.querySelector('.wish-layout');
+      const setStick = () => layoutEl.style.setProperty('--stick-n', String(tabsEl.offsetHeight));
+      setStick();
+      if (window.ResizeObserver) new ResizeObserver(setStick).observe(tabsEl);
+    }
     if (tabsEl) tabsEl.addEventListener('click', (e) => {
       const b = e.target.closest('.notice-tab');
       if (!b || b.dataset.tab === tab) return;
