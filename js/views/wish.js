@@ -1120,7 +1120,7 @@ function createListView(cfg) {
 
   // WISH > 잉크 (#/wish-ink), WISH > 만년필 (#/wish-pen). 예전 주소 #/wish 는 app.js 가 #/wish-ink 로 보낸다.
   const wish = createListView({
-    route: 'wish', ariaLabel: '위시 표', publicDoc: true, importFile: true, sort: 'text',
+    route: 'wish', ariaLabel: '위시 표', publicDoc: true, importFile: true, sort: 'text', zoomNote: true,
     sortTitle: '가나다순으로 정렬 (회색 행은 맨 아래)',
     tabs: [
       { id: 'ink', label: '잉크', field: 'wishInk', foldLabel: '득잉 성공', empty: '등록된 위시 잉크가 없습니다.', cols: [

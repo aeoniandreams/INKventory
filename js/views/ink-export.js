@@ -17,7 +17,7 @@
     { k: 'brand', label: '브랜드', w: 180 },
     { k: 'name', label: '잉크명', w: 260 },
     { k: 'note', label: '비고', w: 180 },
-    { k: 'portions', label: '소분 가능\n(5ml)', w: 98 },
+    { k: 'portions', label: '잉팔잉사\n(5ml)', w: 98 },
     { k: 'price', label: '가격', w: 83 },
   ];
 
@@ -353,7 +353,7 @@
     makeBtn.disabled = true;
     try {
       info.textContent = '글꼴과 사진을 불러오는 중…';
-      const text = list.map((it) => `${it.brand}${it.name}${it.note}${it.portions}${it.price}`).join('') + '0123456789소분 가능 (5ml)브랜드잉크명발색비고가격INKventory잉팔잉사/·…';
+      const text = list.map((it) => `${it.brand}${it.name}${it.note}${it.portions}${it.price}`).join('') + '0123456789소분 가능 잉팔잉사 (5ml)브랜드잉크명발색비고가격INKventory잉팔잉사/·…';
       try { await Promise.all(['400', '500', '700'].map((w) => document.fonts.load(`${w} 16px "Pretendard JP Variable"`, text))); } catch (err) { /* 글꼴을 못 받아도 기본 글꼴로 그림 */ }
       const imgs = swatch ? await Promise.all(list.map((it) => loadImage(it.src))) : list.map(() => null);   // 표에는 발색이 없으니 사진을 불러오지 않음
       const failed = imgs.filter((im, i) => list[i].src && !im).length;

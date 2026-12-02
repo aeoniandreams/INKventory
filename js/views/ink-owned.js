@@ -44,10 +44,10 @@
     { key: 'level',    label: '잔량',            width: 205 },               // 막대 180px + 좌우 여백 12px씩 + 오른쪽 선 1px
     { key: 'note',     label: '비고',            width: 180, max: 300 },
     { key: 'canPortion', label: '소분 가능', width: 84, toggle: true },              // 알약 모양 스위치 (켜짐 = 소분 가능). 글자 칸이 아니라서 공개 문서의 canPortion(true/false)로 저장
-    { key: 'portions', label: '잉팔잉사', width: 98, max: 20, lockable: true },       // 예전 '소분 가능 (5ml)' 열(개수). 잉팔잉사 화면에서는 그 화면 제목 그대로 '소분 가능 (5ml)'. 소분 가능·가격은 같은 비율(×0.75)로 줄인 너비
-    { key: 'price',    label: '가격',            width: 83, max: 50, lockable: true },
+    { key: 'portions', label: '잉팔잉사 (5ml)', width: 82, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
+    { key: 'price',    label: '가격',            width: 64, max: 50, lockable: true },      // 숫자 네 자리가 딱 맞는 너비
   ];
-  const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '소분 가능 (5ml)' : c.label);
+  const colLabel = (c) => c.label;
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
   const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
   const FOLD_HIDDEN_OPEN = ['note'];
@@ -1218,10 +1218,16 @@
 
   let barFit = null;   // 배치가 바뀌었을 때 막대 길이를 다시 맞추기 위해
 
+  let foldAnimTimer = 0;
   // 옆으로 접은글 [잉팔잉사] (보유 잉크, 관리자 모드): 열 보이기/숨기기는 CSS (.fold-open), 여기서는 표 너비와 배율 범위를 다시 맞춘다.
   function setFold(open) {
     foldOpen = !!open;
     if (!root || isTrade()) return;
+    root.classList.remove('fold-anim');            // 새로 보이는 열이 부드럽게 나타나도록 짧은 애니메이션 (CSS .fold-anim)
+    void root.offsetWidth;
+    root.classList.add('fold-anim');
+    clearTimeout(foldAnimTimer);
+    foldAnimTimer = setTimeout(() => { if (root) root.classList.remove('fold-anim'); }, 400);
     root.classList.toggle('fold-open', foldOpen);
     const btn = root.querySelector('.fold-btn');
     if (btn) btn.setAttribute('aria-expanded', String(foldOpen));
@@ -2038,7 +2044,7 @@
         <ul class="menu" role="listbox" aria-label="본병/소분" hidden></ul>
         <ul class="menu filter-menu" role="listbox" aria-label="본병/소분 필터" hidden></ul>
         ${isTrade() ? '' : '<div class="menu color-menu" role="group" aria-label="발색 색 분류" hidden></div>'}
-        ${isTrade() ? '' : `<div class="fold-bar"><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span></button></div>`}
+        ${isTrade() ? '' : `<div class="fold-bar"><p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span></button></div>`}
         <div class="table-wrap" tabindex="0" role="region" aria-label="보유 잉크 표">
           <table class="grid" style="min-width:${adminW()}px">
             <colgroup>${COLUMNS.map((c, i) => (i === LEVEL_COL ? `<col class="col-${c.key}">` : `<col class="col-${c.key}" style="width:${c.width}px">`)).join('')}</colgroup>
