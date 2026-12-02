@@ -15,7 +15,7 @@
 //   · 상단 바 오른쪽의 [정렬] (보유 잉크와 같은 자리. WISH: 가나다순·회색 행은 맨 아래 / ARRIVALS: 얻은 날짜순, 오래된 것이 위), 선택한 행 위에 뜨는 [회색] [굵게] 창 (ARRIVALS 는 [굵게] 만)
 //   · WISH: 회색 행은 표에서 빠져 표 맨 아래의 접은글 [득잉 성공 (N) / 득펜 성공 (N)] 안에 모인다 (열면 보임, 잉크·만년필 둘 다. 회색을 풀면 표의 맨 아래로 돌아옴)
 //   · 칸을 누르면 테두리 꼭짓점에 채우기 핸들(작은 원)이 나타나고, 위·아래로 끌면 같은 내용이 채워진다 (보유 잉크와 같음)
-//   · 잉팔잉사 화면(#/ink-sale) 왼쪽의 [기타] 표 (한 열): 같은 코드로 만든 또 하나의 표. 공개 문서 inkOwned 의 tradeEtc: [{text}]. 일반 모드에서도 보이고 고치기는 관리자. ink-owned.js 가 window.INKVENTORY_ETC 로 불러 쓴다
+//   · 잉팔잉사 화면(#/ink-sale) 왼쪽의 [기타] 표 (한 열): 같은 코드로 만든 또 하나의 표. 공개 문서 inkOwned 의 tradeEtc: [{text, price}]. 일반 모드에서도 보이고 고치기는 관리자. ink-owned.js 가 window.INKVENTORY_ETC 로 불러 쓴다
 //   · 표는 자기만의 스크롤 막대 없이 길게 펼쳐지고, 이 사이트 페이지의 스크롤 막대로 내려서 본다 (제목 줄은 상단 바 아래에 붙어 따라옴)
 //   · 처음 내용: 지금 보는 표가 비어 있으면 아래에 [파일에서 불러오기] 가 나온다 (파일에 든 표 중 비어 있는 것만 채움.그 화면의 필드 이름으로 된 JSON 파일, 예: { wishInk: [...], wishPens: [...] }. 파일은 저장소에 올리지 않고 private/ 에 둔다)
 //   · 행 선택: 칸을 누르면 그 행이 선택된다. Shift 를 누르고 다른 칸을 누르면 그 사이 행이 모두 선택된다.
@@ -987,6 +987,7 @@ function createListView(cfg) {
             ${cfg.noFill ? '' : `<div class="sel-box" hidden></div>
             <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>`}
           </div>
+          ${cfg.addButton ? '<button class="add-row-btn" type="button">+ 행 추가</button>' : ''}
           <div class="wish-import" hidden>
             <button class="btn" type="button">파일에서 불러오기</button>
             <input type="file" accept=".json,application/json" hidden>
@@ -1000,6 +1001,8 @@ function createListView(cfg) {
     setupZoom(container);
     setupImport(container);
     const wrap = container.querySelector('.table-wrap');
+    const addBtn = container.querySelector('.add-row-btn');       // 폰에서 눈에 보이는 행 추가 버튼 (표 맨 아래에 한 행 추가). 길게 누르는 메뉴도 그대로 쓸 수 있다
+    if (addBtn) addBtn.addEventListener('click', () => insertRow(rowsOf().length));
 
     const tabsEl = container.querySelector('.wish-tabs');
     if (tabsEl) {                      // 잉크/만년필 버튼 줄이 붙는 높이만큼 아래에 제목 행이 붙도록 거리를 정한다 (--stick-n)
@@ -1195,10 +1198,11 @@ function createListView(cfg) {
 
   // 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열). 따로 주소가 없고, 잉팔잉사 화면(ink-owned.js)이 자기 왼쪽 칸에 끼워 넣는다. 회색·굵게·정렬 없이 글자 입력, 행 추가·삭제, 끌어서 채우기만.
   const etc = createListView({
-    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, naturalWidth: 360,
+    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, addButton: true, naturalWidth: 360,
     tabs: [
       { id: 'ink', label: '기타', field: 'tradeEtc', empty: '', cols: [
-        { k: 'text', label: '기타', w: 100, max: 300 },
+        { k: 'text', label: '기타', w: 71, max: 300 },
+        { k: 'price', label: '가격', w: 29, max: 20 },
       ] },
     ],
   });
