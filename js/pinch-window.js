@@ -35,7 +35,9 @@
 
     const hs = rects.map((b) => b.height / z);               // 배율 1 기준 높이
     const mine = rows.map(() => false);                      // 내가 숨긴 행
-    const cols = Math.max(1, ...Array.from(grid.rows || [], (r) => r.cells.length));
+    // 빈 칸이 가로로 차지할 열 수 = 지금 보이는 열의 수. display:none 으로 숨긴 열(보유 잉크의 접은글·일반 모드)까지 세면 표에 없는 열이 하나 더 생겨 다른 열(잔량)이 좁아지고 오른쪽에 빈 공간이 생긴다.
+    const headRow = (grid.tHead && grid.tHead.rows[0]) || rows[0];
+    const cols = Math.max(1, Array.from(headRow ? headRow.cells : []).filter((c) => window.getComputedStyle(c).display !== 'none').length);
     const total0 = grid.getBoundingClientRect().height;
     const y0 = rects[lo].top;
 
