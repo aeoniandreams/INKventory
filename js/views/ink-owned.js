@@ -1,4 +1,6 @@
-// 보유 잉크 표: 브랜드 / 잉크명 / 본병·소분 / 잔량 / 비고 / 소분 가능 / 가격 (처음 270행, 행 사이에 추가 가능)
+// 보유 잉크 표: 브랜드 / 잉크명 / 본병·소분 / 발색 / 잔량 / 비고 / 소분 가능(알약 스위치) / 잉팔잉사(예전 소분 가능 개수) / 가격 (처음 270행, 행 사이에 추가 가능)
+//  - 관리자 모드: 옆으로 접은글 [잉팔잉사]. 접힘(기본) = 비고까지 보임, 펼침 = 소분 가능 · 잉팔잉사 · 가격이 보이고 비고는 숨음.
+//  - 소분 가능 스위치: 켜짐 = 소분 가능(남색), 꺼짐 = 회색. 새 행은 켜짐, 본병/소분에서 소분을 고르면 자동으로 꺼짐. 공개 문서 rows[id].canPortion (없으면 소분 행은 꺼짐, 그 밖은 켜짐)
 //  - 잔량 막대: 10칸. 칸을 누르면 그 칸과 왼쪽 칸이 모두 채워진다. 같은 칸을 다시 누르면 0.
 //    화면이 넓어지면 잔량 열만 늘어나고 막대도 같이 길어진다(칸 폭은 항상 정수 px).
 //  - 글자 칸: 관리자 모드에서 바로 입력.
@@ -41,17 +43,24 @@
     { key: 'swatch',   label: '발색',            width: 64 },                // 잉크 발색 사진이 들어가는 원 (img/swatch/ 의 사진)
     { key: 'level',    label: '잔량',            width: 205 },               // 막대 180px + 좌우 여백 12px씩 + 오른쪽 선 1px
     { key: 'note',     label: '비고',            width: 180, max: 300 },
-    { key: 'portions', label: '소분 가능 (5ml)', width: 98, max: 20, lockable: true },    // 소분 가능·가격은 같은 비율(×0.75)로 줄인 너비
+    { key: 'canPortion', label: '소분 가능', width: 84, toggle: true },              // 알약 모양 스위치 (켜짐 = 소분 가능). 글자 칸이 아니라서 공개 문서의 canPortion(true/false)로 저장
+    { key: 'portions', label: '잉팔잉사', width: 98, max: 20, lockable: true },       // 예전 '소분 가능 (5ml)' 열(개수). 잉팔잉사 화면에서는 그 화면 제목 그대로 '소분 가능 (5ml)'. 소분 가능·가격은 같은 비율(×0.75)로 줄인 너비
     { key: 'price',    label: '가격',            width: 83, max: 50, lockable: true },
   ];
-  const BASE_WIDTH = COLUMNS.reduce((sum, c) => sum + c.width, 0);
+  const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '소분 가능 (5ml)' : c.label);
+  // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
+  const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
+  const FOLD_HIDDEN_OPEN = ['note'];
+  let foldOpen = false;         // 접은글을 펼쳤는지 (화면에 들어올 때마다 접힌 상태로 시작)
+  const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
   const MAX_BARS = 6;         // 한 칸에 둘 수 있는 막대(병) 수의 안전 상한. 보통은 3개 이내
   // 일반 모드 배치: 가격 열은 없애고, 잔량 열은 내용 없이 펄 칸 색으로 채운다. 소분 가능 열은 좁게(O 표시만). (CSS html[data-layout="normal"])
-  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
-  const NORMAL_PORTIONS_W = 72;   // 일반 모드의 소분 가능 열 너비
-  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level'];   // 일반 모드에서 없애는 열
+  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
+  const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
+  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'canPortion'];   // 일반 모드에서 없애는 열
+  const adminW = () => (variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면 달라짐)
   const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'portions' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
   const NORMAL_TRADE_W = TRADE_ADMIN_W;   // 잉팔잉사는 일반 모드와 관리자 모드가 똑같이 보인다(소분 가능은 O 가 아니라 개수)
@@ -463,14 +472,31 @@
     if (td) td.classList.toggle('has-val', !!(data[tr.dataset.id] && data[tr.dataset.id].hasPortions));
   }
 
+  // 소분 가능 스위치: 저장된 값(true/false)이 있으면 그대로, 없으면 소분 행은 꺼짐·그 밖에는 켜짐(새 행은 기본 켜짐)
+  function canPortionOf(id) {
+    const d = data[id] || {};
+    return typeof d.canPortion === 'boolean' ? d.canPortion : !String(d.kind || '').startsWith('소분');
+  }
+  function syncSwitch(tr) {
+    const b = tr.querySelector('.pill-switch');
+    if (b) b.setAttribute('aria-checked', String(canPortionOf(tr.dataset.id)));
+  }
+  function setCanPortion(tr, on) {
+    const id = tr.dataset.id;
+    if (canPortionOf(id) === on && typeof (data[id] || {}).canPortion === 'boolean') return;
+    queueSave(id, 'canPortion', on);
+    syncSwitch(tr);
+  }
+
   function rowHtml(id, n) {
     const cells = COLUMNS.map((c) => {
       if (c.key === 'level') return `<td class="c-level col-level"><div class="bars">${lineHtml()}</div></td>`;
       if (c.key === 'swatch') return `<td class="c-swatch col-swatch"><span class="swatch"></span></td>`;
+      if (c.toggle) return `<td class="c-switch col-${c.key}"><button class="pill-switch" type="button" role="switch" aria-checked="false" data-sw="${c.key}" aria-label="${c.label} ${n}행" tabindex="-1"><i aria-hidden="true"></i></button></td>`;
       if (c.pick) {
-        return `<td class="c-text col-${c.key}"><button class="pick" type="button" data-f="${c.key}" data-label="${c.label}" aria-label="${c.label} ${n}행" aria-haspopup="listbox" aria-expanded="false" tabindex="-1"><span class="pick-text"></span></button></td>`;
+        return `<td class="c-text col-${c.key}"><button class="pick" type="button" data-f="${c.key}" data-label="${colLabel(c)}" aria-label="${colLabel(c)} ${n}행" aria-haspopup="listbox" aria-expanded="false" tabindex="-1"><span class="pick-text"></span></button></td>`;
       }
-      const input = `<div class="cell-wrap" data-v=""><textarea class="cell" rows="1" data-f="${c.key}" data-label="${c.label}" maxlength="${c.max}" aria-label="${c.label} ${n}행" autocomplete="off" spellcheck="false" readonly tabindex="-1"></textarea></div>`;
+      const input = `<div class="cell-wrap" data-v=""><textarea class="cell" rows="1" data-f="${c.key}" data-label="${colLabel(c)}" maxlength="${c.max}" aria-label="${colLabel(c)} ${n}행" autocomplete="off" spellcheck="false" readonly tabindex="-1"></textarea></div>`;
       if (c.pearlToggle) {
         return `<td class="c-text c-name col-${c.key}">${input}<button class="pearl-btn" type="button" tabindex="-1" aria-pressed="false" title="펄 잉크로 표시" aria-label="펄 잉크로 표시">${SPARKLES_ICON}</button></td>`;
       }
@@ -741,7 +767,7 @@
     const area = container.querySelector('.table-area');
     const hint = container.querySelector('.zoom-hint');
     const adminLayout = () => document.documentElement.dataset.layout !== 'normal';
-    const naturalW = () => (adminLayout() ? (isTrade() ? TRADE_ADMIN_W : BASE_WIDTH) : normalTableW());
+    const naturalW = () => (adminLayout() ? adminW() : normalTableW());
     // 표가 들어갈 수 있는 가로 너비. withPad=false 면 관리자 배치의 왼쪽 여백(행 추가 아이콘 자리 28px)을 빼지 않는다
     const availW = (withPad) => {
       const cs = window.getComputedStyle(area);
@@ -1139,6 +1165,7 @@
     });
     syncBars(row);
     syncPortionsMark(row);
+    syncSwitch(row);
     syncLock(row);
   }
 
@@ -1167,6 +1194,7 @@
       input.tabIndex = ok ? 0 : -1;
     });
     root.querySelectorAll('.pick').forEach((p) => { p.tabIndex = edit ? 0 : -1; });
+    root.querySelectorAll('.pill-switch').forEach((b) => { b.disabled = !edit; });
     root.classList.toggle('is-editable', edit);
     if (sortTopBtn) sortTopBtn.hidden = !edit;          // 정렬은 관리자 모드에서만 (상단 바)
     if (exportTopBtn) exportTopBtn.hidden = !edit;
@@ -1190,11 +1218,31 @@
 
   let barFit = null;   // 배치가 바뀌었을 때 막대 길이를 다시 맞추기 위해
 
+  // 옆으로 접은글 [잉팔잉사] (보유 잉크, 관리자 모드): 열 보이기/숨기기는 CSS (.fold-open), 여기서는 표 너비와 배율 범위를 다시 맞춘다.
+  function setFold(open) {
+    foldOpen = !!open;
+    if (!root || isTrade()) return;
+    root.classList.toggle('fold-open', foldOpen);
+    const btn = root.querySelector('.fold-btn');
+    if (btn) btn.setAttribute('aria-expanded', String(foldOpen));
+    const table = root.querySelector('table.grid');
+    if (table) table.style.minWidth = adminW() + 'px';
+    root.style.setProperty('--admin-w', adminW() + 'px');
+    closeMenu(false);
+    closeFilterMenu(false);
+    closeColorMenu(false);
+    closeCtx();
+    clearSelection();
+    if (hscrollSync) hscrollSync();
+    if (zoomRefresh) zoomRefresh();
+    if (barFit) barFit();
+  }
+
   function setupBarFit(container) {
     const table = container.querySelector('table.grid');
     const th = table.querySelectorAll('thead th')[LEVEL_COL];
     container.style.setProperty('--normal-w', normalTableW() + 'px');   // 일반 모드 배치의 표 너비 (표와 바깥 배치가 함께 참고)
-    container.style.setProperty('--admin-w', (isTrade() ? TRADE_ADMIN_W : BASE_WIDTH) + 'px');   // 관리자 배치의 표 너비 (폰에서 확대·축소의 기준)
+    container.style.setProperty('--admin-w', adminW() + 'px');   // 관리자 배치의 표 너비 (폰에서 확대·축소의 기준)
     const fit = () => {
       if (document.documentElement.dataset.layout === 'normal') { positionSelection(); return; } // 일반 배치에는 막대가 없음
       const inner = th.getBoundingClientRect().width / gridZoom() - 24 - 1;   // 좌우 여백 12px씩 + 오른쪽 선 1px
@@ -1279,9 +1327,12 @@
     const current = (data[id] && data[id].kind) || '';
     closeMenu(true);
     if (!canEdit() || value === current) return;
+    const was = canPortionOf(id);   // 바꾸기 전의 스위치 모습 (저장된 값이 없던 행도 그대로 유지하려고 아래에서 값으로 적어 둠)
     setPick(btn, value);
     queueSave(id, 'kind', value);
     syncLock(tr);          // 소분이면 소분 가능·가격 칸에 대각선 + 입력 잠금
+    if (value.startsWith('소분')) setCanPortion(tr, false);   // 소분을 고르면 소분 가능 스위치는 자동으로 꺼짐
+    else if (typeof data[id].canPortion !== 'boolean') setCanPortion(tr, was);   // 그 밖의 선택은 스위치를 건드리지 않음
     if (reflectFilters(id)) return;   // 본병/소분 필터에 더 이상 맞지 않으면 행이 바로 사라짐
     positionSelection();
   }
@@ -1573,7 +1624,7 @@
 
   function selectCell(td) {
     if (!canEdit() || !td || !td.parentElement) return;
-    if (!columnEditable(COLUMNS[td.cellIndex] && COLUMNS[td.cellIndex].key)) { clearSelection(); return; }
+    if (!columnEditable(COLUMNS[td.cellIndex] && COLUMNS[td.cellIndex].key) || td.classList.contains('c-switch')) { clearSelection(); return; }   // 스위치 칸은 채우기 선택 대상이 아님
     sel = { c: td.cellIndex, r0: td.parentElement.sectionRowIndex, r1: td.parentElement.sectionRowIndex };
     positionSelection();
   }
@@ -1588,10 +1639,15 @@
       if (!tr) break;
       if (COLUMNS[c].lockable && tr.classList.contains('is-sample')) continue; // 대각선 칸은 건너뜀
       if (sameValue(valueAt(i, c), val)) continue;
+      const was = key === 'kind' ? canPortionOf(tr.dataset.id) : true;
       if (key === 'kind') setPick(tr.querySelector('.pick'), val);
       else { const cell = tr.querySelector(`.cell[data-f="${key}"]`); cell.value = val; fitCell(cell); }
       queueSave(tr.dataset.id, key, val);
-      if (key === 'kind') syncLock(tr);
+      if (key === 'kind') {
+        syncLock(tr);
+        if (val.startsWith('소분')) setCanPortion(tr, false);
+        else if (typeof data[tr.dataset.id].canPortion !== 'boolean') setCanPortion(tr, was);
+      }
       if (key === 'portions') syncPortionsMark(tr);
       if (key === 'brand' || key === 'name') syncSwatch(tr);
     }
@@ -1829,6 +1885,8 @@
     else tbody.rows[b].insertAdjacentHTML('beforebegin', rowHtml(id, b + 1));
     const tr = tbody.rows[b];
     tr.classList.add('row-new');
+    queueSave(id, 'canPortion', true);   // 새 행은 소분 가능이 기본으로 켜져 있음
+    syncSwitch(tr);
     relabel(b + 1);
     clearSelection();
     applyEditable();
@@ -1960,7 +2018,9 @@
     root = container;
     kindFilter = '';   // 화면에 들어올 때마다 전체 보기로 시작
     colorFilter = '';
+    foldOpen = false;  // 옆으로 접은글 [잉팔잉사] 도 늘 접힌 상태로 시작
     container.classList.toggle('is-trade', isTrade());
+    container.classList.remove('fold-open');
     hydrateFromCache();   // 전에 받아 둔 내용이 있으면 처음부터 채워서 그림
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
@@ -1978,13 +2038,14 @@
         <ul class="menu" role="listbox" aria-label="본병/소분" hidden></ul>
         <ul class="menu filter-menu" role="listbox" aria-label="본병/소분 필터" hidden></ul>
         ${isTrade() ? '' : '<div class="menu color-menu" role="group" aria-label="발색 색 분류" hidden></div>'}
+        ${isTrade() ? '' : `<div class="fold-bar"><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span></button></div>`}
         <div class="table-wrap" tabindex="0" role="region" aria-label="보유 잉크 표">
-          <table class="grid" style="min-width:${BASE_WIDTH}px">
+          <table class="grid" style="min-width:${adminW()}px">
             <colgroup>${COLUMNS.map((c, i) => (i === LEVEL_COL ? `<col class="col-${c.key}">` : `<col class="col-${c.key}" style="width:${c.width}px">`)).join('')}</colgroup>
             <thead><tr>${COLUMNS.map((c) => {
               if (c.key === 'kind' && !isTrade()) return `<th scope="col" class="col-${c.key}"><span class="th-label">${c.label}</span><button class="th-filter" data-f="kind" type="button" title="본병/소분 골라 보기" aria-label="본병/소분 필터" aria-haspopup="listbox" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
               if (c.key === 'swatch' && !isTrade()) return `<th scope="col" class="col-${c.key} has-filter"><span class="th-label">${c.label}</span><button class="th-filter" data-f="swatch" type="button" title="색으로 골라 보기" aria-label="발색 색 필터" aria-haspopup="true" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
-              return `<th scope="col" class="col-${c.key}">${c.label}</th>`;
+              return `<th scope="col" class="col-${c.key}">${colLabel(c)}</th>`;
             }).join('')}</tr></thead>
             <tbody>${rowsHtml()}</tbody>
           </table>
@@ -2021,6 +2082,17 @@
     applyEditable();
     if (loadState === 'error') loadState = 'idle'; // 오류였다면 화면에 다시 들어올 때 재시도
     load();
+
+    const foldBtn = container.querySelector('.fold-btn');
+    if (foldBtn) foldBtn.addEventListener('click', () => setFold(!foldOpen));
+
+    // 소분 가능 알약 스위치: 누르면 켜짐 ↔ 꺼짐
+    tbody.addEventListener('click', (e) => {
+      const sw = e.target.closest('.pill-switch');
+      if (!sw || !canEdit()) return;
+      const tr = sw.closest('tr');
+      setCanPortion(tr, !canPortionOf(tr.dataset.id));
+    });
 
     // 칸에 커서가 들어가면 그 칸을 선택
     tbody.addEventListener('focusin', (e) => {

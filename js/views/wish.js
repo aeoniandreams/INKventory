@@ -1,7 +1,7 @@
 // 표 목록 화면 (전체 화면 표): WISH 와 ARRIVALS 가 같은 코드를 쓴다 (createListView 에 설정만 다르게).
 //   · WISH       : 일반 모드에서도 보인다 (읽기만, 고치기는 관리자). 시작 화면의 WISH > 잉크 (#/wish-ink), 만년필 (#/wish-pen), 사이드바는 바로 잉크 화면
 //   · ARRIVALS   : 관리자 모드 전용. ARRIVALS > 잉크 (#/arrivals-ink), 만년필 (#/arrivals-pen) — 얻은 잉크·만년필과 얻은 날짜
-//   · OWN > 만년필 (#/pen-owned): 보유 만년필 한 표 (탭·회색·채우기 핸들 없음, 굵게만 있음). 일반 모드에서도 보이고, 가격 열은 관리자 모드에서만 보인다.
+//   · OWN > 만년필 (#/pen-owned): 보유 만년필 한 표 (탭·회색·채우기 핸들 없음, 굵게는 제작사 / 제품명 열에만). 일반 모드에서도 보이고, 가격 열은 관리자 모드에서만 보인다.
 //       공개 문서 inkOwned 의 ownPens: [{id, name, nib, note}], 가격은 관리자 전용 문서 inkPrivate 의 ownPensPrice: { 행 id: 가격 }
 // 위쪽의 [잉크] [만년필] 두 박스로 표를 바꿔 본다 (박스를 누르면 화면 주소가 바뀌어 상단 바 제목·사이드바 표시가 함께 바뀐다).
 // 데이터
@@ -960,7 +960,7 @@ function createListView(cfg) {
     selA = selB = null;
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
-      <div class="wish-layout${cfg.wide ? ' wish-layout--wide' : ''}">
+      <div class="wish-layout${cfg.wide ? ' wish-layout--wide' : ''}${cfg.boldFirstOnly ? ' wish-layout--bold-first' : ''}">
         <div class="table-area view-enter">
           <span class="zoom-hint" aria-hidden="true"></span>
           <button class="row-add" type="button" title="행 추가" aria-label="이 위치에 행 추가">${ROW_ADD_ICON}</button>
@@ -1159,9 +1159,9 @@ function createListView(cfg) {
   window.INKVENTORY_VIEWS['arrivals-pen'] = { mount: (c) => arrivals.mount(c, 'pen'), unmount: arrivals.unmount, onMode: arrivals.onMode };
 
   // OWN > 만년필 (#/pen-owned): 보유 만년필 한 표 (탭 없음). 일반 모드에서도 보이고, 가격 열은 관리자 모드에서만 보인다.
-  // 회색·채우기 핸들은 없고 굵게만 있다. 행 번호(id)가 있고, 가격은 관리자 전용 문서에 { 행 번호: 가격 } 으로 따로 저장한다.
+  // 회색·채우기 핸들은 없고, 굵게는 제작사 / 제품명 열에만 적용된다. 행 번호(id)가 있고, 가격은 관리자 전용 문서에 { 행 번호: 가격 } 으로 따로 저장한다.
   const pens = createListView({
-    route: 'pen-owned', ariaLabel: '보유 만년필 표', publicDoc: true, rowIds: true, importFile: true, sort: 'text', flags: ['bold'], noFill: true,
+    route: 'pen-owned', ariaLabel: '보유 만년필 표', publicDoc: true, rowIds: true, importFile: true, sort: 'text', flags: ['bold'], boldFirstOnly: true, noFill: true,
     wide: true, naturalWidth: 760, zoomNote: true,
     sortTitle: '가나다순으로 정렬',
     tabs: [
