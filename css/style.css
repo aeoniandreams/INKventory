@@ -318,8 +318,6 @@ button { font: inherit; color: inherit; }
   background: var(--surface);
   border: 1px solid var(--line); border-radius: 4px;
 }
-/* 표 맨 아래 칸이 스크롤 영역의 아랫변에 딱 붙어 잘려 보이지 않게, 표 아래에 12px 여유 */
-.table-wrap::after { content: ''; display: block; height: 12px; }
 .table-wrap.is-hscroll { overflow-x: auto; overflow-y: hidden; }
 /* 긴 표가 가로로 스크롤될 때 화면 맨 아래에 떠 있는 가로 스크롤 막대 (JS createHBar). 터치 기기에서는 쓰지 않는다. */
 .hbar { position: fixed; bottom: 0; z-index: 9; box-sizing: border-box; height: 10px; overflow-x: scroll; overflow-y: hidden; background: color-mix(in srgb, var(--bg) 88%, transparent); border-top: 1px solid var(--line); }
