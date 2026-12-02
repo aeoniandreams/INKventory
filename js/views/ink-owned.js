@@ -55,6 +55,7 @@
   const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
+  const BAR_MIN_DESKTOP = 160; // 데스크톱 관리자 배치: 브랜드 열을 20px 넓힌 만큼 잔량 열이 좁아져 막대 최소 길이도 20px 줄임
   const MAX_BARS = 6;         // 한 칸에 둘 수 있는 막대(병) 수의 안전 상한. 보통은 3개 이내
   // 일반 모드 배치: 가격 열은 없애고, 잔량 열은 내용 없이 펄 칸 색으로 채운다. 소분 가능 열은 좁게(O 표시만). (CSS html[data-layout="normal"])
   const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
@@ -526,7 +527,7 @@
   // 새 브랜드가 "세일러"처럼 단독 행 없이 변형만 있을 때는 이 목록에 추가해 주면 된다.
   // 잉크명이 있는 행만 센다(사이드바 '잉크 개수'와 같은 기준). 순서는 표에 처음 나온 순서. 이름을 누르면 그 브랜드의 첫 행으로 이동.
   const BRAND_NAMES = [
-    '3•O', '글입다', '나가사와 고베', '도미넌트 인더스트리', '디아민', '로버트 오스터',
+    '3•O', '3OYSTERS', 'TAG', '글입다', '나가사와', '도미넌트 인더스트리', '디아민', '로버트 오스터',
     '빈타', '세일러', '코바야시 문구관', '토노 앤 림스', '펜하우스',
     '파이롯트', '펠리칸', '오로라', '타치아', '반미',
   ];
@@ -676,6 +677,7 @@
   let exportTopBtn = null;   // 잉팔잉사 상단 바의 이미지 저장 버튼
   let helpTopBtn = null;     // 잉팔잉사 상단 바의 안내(알림창 다시 보기) 버튼
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
+  let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
 
   function teardownBrandDrawer() {
     if (exportTopBtn) exportTopBtn.remove();
@@ -684,6 +686,8 @@
     helpTopBtn = null;
     if (sortTopBtn) sortTopBtn.remove();
     sortTopBtn = null;
+    if (foldTopBtn) foldTopBtn.remove();
+    foldTopBtn = null;
     if (brandToggleBtn) brandToggleBtn.remove();
     if (brandBackdrop) brandBackdrop.remove();
     brandToggleBtn = null;
@@ -715,6 +719,15 @@
       return;
     }
     // 보유 잉크: 상단 바 오른쪽에 "저장됨" 문구 다음으로 [정렬], 폰에서는 그 오른쪽에 브랜드 사이드바 버튼 (만드는 순서가 곧 늘어서는 순서)
+    foldTopBtn = document.createElement('button');
+    foldTopBtn.className = 'fold-top';
+    foldTopBtn.type = 'button';
+    foldTopBtn.hidden = !isAdminMode();
+    foldTopBtn.title = '소분 가능·잉팔잉사·가격 열 보기';
+    foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
+    foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span>';
+    foldTopBtn.addEventListener('click', () => setFold(!foldOpen));
+    topbar.appendChild(foldTopBtn);
     sortTopBtn = document.createElement('button');
     sortTopBtn.className = 'sort-btn';
     sortTopBtn.type = 'button';
@@ -1197,6 +1210,7 @@
     root.querySelectorAll('.pill-switch').forEach((b) => { b.disabled = !edit; });
     root.classList.toggle('is-editable', edit);
     if (sortTopBtn) sortTopBtn.hidden = !edit;          // 정렬은 관리자 모드에서만 (상단 바)
+    if (foldTopBtn) foldTopBtn.hidden = !isAdminMode();   // 접은글 버튼도 관리자 모드에서만
     if (exportTopBtn) exportTopBtn.hidden = !edit;
     if (isTrade() && window.INKNOTICE) window.INKNOTICE.setEditable(noticeEditable());   // 알림글 수정(연필)은 관리자 모드에서만     // 이미지 저장은 관리자 모드의 잉팔잉사에서만 (상단 바 오른쪽 버튼)
     if (zoomRefresh) zoomRefresh();                      // 배치가 바뀌면 확대·축소 범위도 다시 계산
@@ -1229,8 +1243,8 @@
     clearTimeout(foldAnimTimer);
     foldAnimTimer = setTimeout(() => { if (root) root.classList.remove('fold-anim'); }, 400);
     root.classList.toggle('fold-open', foldOpen);
-    const btn = root.querySelector('.fold-btn');
-    if (btn) btn.setAttribute('aria-expanded', String(foldOpen));
+    root.querySelectorAll('.fold-btn').forEach((b) => b.setAttribute('aria-expanded', String(foldOpen)));
+    if (foldTopBtn) foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
     const table = root.querySelector('table.grid');
     if (table) table.style.minWidth = adminW() + 'px';
     root.style.setProperty('--admin-w', adminW() + 'px');
@@ -1252,7 +1266,7 @@
     const fit = () => {
       if (document.documentElement.dataset.layout === 'normal') { positionSelection(); return; } // 일반 배치에는 막대가 없음
       const inner = th.getBoundingClientRect().width / gridZoom() - 24 - 1;   // 좌우 여백 12px씩 + 오른쪽 선 1px
-      const bar = Math.max(BAR_MIN, Math.floor(inner / STEPS) * STEPS);
+      const bar = Math.max(window.matchMedia('(min-width: 801px)').matches && !isTrade() ? BAR_MIN_DESKTOP : BAR_MIN, Math.floor(inner / STEPS) * STEPS);
       const ml = Math.max(0, Math.floor((inner - bar) / 2));
       table.style.setProperty('--bar-w', bar + 'px');
       table.style.setProperty('--bar-ml', ml + 'px');

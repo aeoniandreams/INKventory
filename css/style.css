@@ -224,7 +224,7 @@ button { font: inherit; color: inherit; }
   max-height: calc(100vh - var(--topbar-h) - 44px);
   max-height: calc(100dvh - var(--topbar-h) - 44px);
   background: var(--surface);
-  border: 1px solid var(--line); border-radius: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
 }
 .brand-panel__head {
   flex: none; min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
@@ -242,6 +242,17 @@ button { font: inherit; color: inherit; }
 .topbar .sort-btn { flex: none; }
 @media (max-width: 360px) { .topbar .sort-btn .lbl { display: none; } .topbar .sort-btn { padding: 0 8px; } }       /* 아주 좁은 폰: 정렬도 아이콘만 */
 .sort-btn:hover { background: var(--accent-soft); }
+/* 상단 바의 [› 잉팔잉사] 접은글 버튼 (보유 잉크, 관리자 모드, 데스크톱): 저장됨 문구 → 이 버튼 → 정렬 버튼. 투명, 글씨와 chevron 만 */
+.fold-top {
+  flex: none; display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 6px;
+  background: none; border: 0; border-radius: 4px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap;
+}
+.fold-top[hidden] { display: none; }
+.fold-top:hover { background: none; color: #2b313d; }
+.fold-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-top .fold-chev { transition: transform .2s var(--ease); }
+.fold-top[aria-expanded="true"] .fold-chev { transform: rotate(180deg); }
+@media (max-width: 800px) { .topbar .fold-top { display: none; } }
 .brand-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
 .brand-list button {
   width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
@@ -305,7 +316,7 @@ button { font: inherit; color: inherit; }
      표가 상자보다 넓을 때만(JS 가 .is-hscroll 을 붙임) 가로 스크롤 — 그때는 제목 줄이 붙지 못한다. */
   overflow: clip;
   background: var(--surface);
-  border: 1px solid var(--line); border-radius: 0;
+  border: 1px solid var(--line); border-radius: 4px;
 }
 /* 표 맨 아래 칸이 스크롤 영역의 아랫변에 딱 붙어 잘려 보이지 않게, 표 아래에 12px 여유 */
 .table-wrap::after { content: ''; display: block; height: 12px; }
@@ -606,6 +617,8 @@ html[data-layout="normal"] .grid tr.is-sample td.c-lockable { background-image: 
 .pill-switch:disabled { cursor: default; }
 .pill-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* 데스크톱 관리자 보유 잉크: 브랜드 열을 20px 넓히고(180→200), 그만큼 잔량 열(남는 너비를 가져가는 열)의 최소 폭이 줄어든다 (205→185). 표 전체 너비는 그대로. */
+@media (min-width: 801px) { html[data-layout="admin"] main:not(.is-trade) col.col-brand { width: 200px !important; } }
 /* 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힘(기본) = 소분 가능·잉팔잉사·가격 열 숨김, 펼침(.fold-open) = 이 세 열 보임 + 비고 열 숨김.
    일반 모드·잉팔잉사 화면에는 접은글이 없다. 소분 가능 스위치 열은 일반 모드와 잉팔잉사에서는 보이지 않는다. */
 html[data-layout="normal"] .col-canPortion, .is-trade .col-canPortion { display: none; }
@@ -620,6 +633,7 @@ html[data-layout="admin"] main:not(.is-trade):not(.fold-open) th.col-note,
 html[data-layout="admin"] main:not(.is-trade):not(.fold-open) td.col-note { border-right: 0; }   /* 접혔을 때는 비고 열이 맨 오른쪽 */
 /* 접은글 줄: 왼쪽에 (폰에서만) 확대·축소 안내, 오른쪽에 투명한 [› 잉팔잉사] 버튼 (글씨와 chevron 만 보임) */
 .fold-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+@media (min-width: 801px) { .fold-bar { display: none !important; } }       /* 데스크톱에서는 접은글 버튼이 상단 바(정렬 버튼 왼쪽)에 있어서 이 줄이 없다 → 표와 브랜드 목록의 위쪽이 나란히 맞는다 */
 .fold-bar .zoom-note { flex: 1 1 auto; min-width: 0; margin: 0; text-align: left; }
 .fold-bar .fold-btn { flex: none; width: auto; min-height: 32px; margin-left: auto; padding: 0 2px 0 8px; background: none; border: 0; }
 .fold-bar .fold-btn:hover { background: none; color: var(--accent); }
