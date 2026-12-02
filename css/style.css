@@ -702,9 +702,9 @@ html[data-layout="normal"] .table-wrap { width: auto; max-width: 100%; }
 /* 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열, wish.js 의 표를 끼워 넣음). 폭은 보유 잉크의 브랜드 표쯤(220px, 관리자 모드는 행 추가 아이콘 자리 21px 더).
    표 두 개가 함께 가운데에 놓이고, 기타 표에 내용이 없는 일반 모드에서는 칸 자체를 없앤다. */
 .etc-area { display: none; }
-.is-trade .etc-area { display: block; flex: none; width: 220px; }
+.is-trade .etc-area { display: block; flex: none; width: 220px; order: -1; }   /* DOM 에서는 잉팔잉사 표 뒤에 있고(코드가 첫 표를 잉팔잉사 표로 찾으므로), 화면에서는 왼쪽 */
 html[data-layout="admin"] .is-trade .etc-area { width: 241px; }
-.is-trade .etc-area:has(.exch-empty:not([hidden])) { display: none; }
+html:not([data-mode="admin"]) .is-trade .etc-area:has(.exch-empty:not([hidden])) { display: none; }   /* 관리자 모드에서는 불러오는 중·오류일 때도 칸을 그대로 두어 안내 글이 보이게 */
 .etc-area .wish-layout { max-width: none; margin: 0; }
 html[data-layout] .etc-area .wish-layout .table-area { margin-left: 0; }
 html[data-layout="normal"] .etc-area .wish-layout .table-area { padding-left: 0; }

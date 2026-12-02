@@ -150,6 +150,7 @@ function createListView(cfg) {
   // 저장 위치: cfg.publicDoc 이면 공개 문서(inkOwned, 누구나 읽고 관리자만 쓰기), 아니면 관리자 전용 문서(inkPrivate)
   const savePath = () => (cfg.publicDoc ? PUBLIC_PATH : DOC_PATH);
 
+  let loadTries = 0;
   async function load() {
     if (loadState === 'loading') return;
     loadState = 'loading';
@@ -158,7 +159,11 @@ function createListView(cfg) {
       asAdmin = isAdminMode();
       let fields;                                        // { 필드이름: 행 배열 }
       let privD = {};                                    // 관리자 전용 문서의 값 (보유 만년필의 가격)
-      if (!asAdmin) {
+      if (cfg.sharedDoc) {                               // 잉팔잉사의 [기타]: 공개 문서를 읽기 주소(REST)로만 읽는다 (관리자도 같음). 잉팔잉사 표가 방금 시작한 읽기가 있으면 그걸 같이 쓴다
+        const shared = window.INKVENTORY_PUBLIC_DOC && window.INKVENTORY_PUBLIC_DOC.recent(15000);
+        fields = shared ? await shared : await fetchPublicFields();
+        fields = fields || {};
+      } else if (!asAdmin) {
         if (!cfg.publicDoc) throw new Error('admin-only');
         fields = await fetchPublicFields();              // 일반 모드: 읽기만
       } else if (cfg.publicDoc) {
@@ -179,7 +184,7 @@ function createListView(cfg) {
         fields = snap.exists() ? snap.data() : {};
       }
       for (const t of TABS) {
-        if (dirty[t.id] || timers[t.id] !== null) continue;   // 아직 저장 안 된 내 수정이 있으면 덮어쓰지 않음
+        if (dirty[t.id] || timers[t.id] !== null || saving) continue;   // 아직 저장 안 됐거나 저장 중인 내 수정이 있으면 덮어쓰지 않음
         let src = Array.isArray(fields[t.field]) ? fields[t.field] : [];
         const priv = t.privField && t.cols.find((c) => c.priv);
         if (priv) {                                      // 가격 같은 관리자 전용 열: 관리자 전용 문서의 { 행 번호: 값 } 을 행에 붙임
@@ -191,8 +196,10 @@ function createListView(cfg) {
       loadState = 'ready';
       loadedOnce = true;
       fresh = asAdmin;                                   // 고칠 수 있는 건 관리자로 최신 내용을 받은 뒤부터
+      loadTries = 0;
     } catch (err) {
       loadState = 'error';
+      if (cfg.sharedDoc && root && loadTries++ < 3) setTimeout(() => { if (root && loadState === 'error') { loadState = 'idle'; load(); } }, 2500);   // 잉팔잉사의 [기타]는 못 받으면 몇 번 다시 시도
     }
     if (root && loadState === 'ready' && isAdminMode() && !asAdmin) { loadState = 'idle'; load(); return; }   // 읽는 동안 관리자로 로그인했으면 관리자로 다시 받음
     if (root) { applyEditable(); if (loadState === 'error' && !loadedOnce) render(); }
@@ -1195,7 +1202,7 @@ function createListView(cfg) {
 
   // 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열). 따로 주소가 없고, 잉팔잉사 화면(ink-owned.js)이 자기 왼쪽 칸에 끼워 넣는다. 회색·굵게·정렬 없이 글자 입력, 행 추가·삭제, 끌어서 채우기만.
   const etc = createListView({
-    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, naturalWidth: 360,
+    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, sharedDoc: true, flags: [], noSort: true, naturalWidth: 360,
     tabs: [
       { id: 'ink', label: '기타', field: 'tradeEtc', empty: '', cols: [
         { k: 'text', label: '기타', w: 71, max: 300 },

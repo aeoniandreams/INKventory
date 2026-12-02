@@ -261,7 +261,15 @@
     return out;
   }
 
-  async function fetchDoc() {
+  // 방금 시작한(또는 끝낸) 공개 문서 읽기. 잉팔잉사 화면의 [기타] 표(wish.js)가 같은 문서를 또 받지 않고 이 요청을 같이 쓴다.
+  let recentDoc = null;     // { t: 시작한 때, p: 읽기 약속 }
+  window.INKVENTORY_PUBLIC_DOC = { recent: (ms) => (recentDoc && Date.now() - recentDoc.t < ms ? recentDoc.p : null) };
+  function fetchDoc() {
+    const p = fetchDocNow();
+    recentDoc = { t: Date.now(), p };
+    return p;
+  }
+  async function fetchDocNow() {
     const request = () => fetch(restUrl()).then((r) => (r.status === 404 ? null : r.ok ? r.json() : Promise.reject(new Error('http ' + r.status))));
     const early = window.__inkDoc;
     window.__inkDoc = null;
@@ -968,9 +976,12 @@
     window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }
 
+  // 이 화면의 표 본문. 잉팔잉사 화면에는 같은 컨테이너 안에 [기타] 표(wish.js)도 있어서, 모든 행·칸을 훑는 곳은 이 표 안으로 범위를 좁힌다.
+  const ownBody = () => root.querySelector('.ink-layout > .table-area tbody');
+
   // 접근성 라벨의 "n행" 번호를 from(0부터) 이후로 다시 매김
   function relabel(from) {
-    const rows = root.querySelectorAll('tbody tr');
+    const rows = ownBody().querySelectorAll('tr');
     for (let i = from; i < rows.length; i++) {
       rows[i].querySelectorAll('.cell, .pick').forEach((el) => {
         el.setAttribute('aria-label', `${el.dataset.label} ${i + 1}행`);
@@ -1044,7 +1055,7 @@
     return files;
   }
 
-  function resyncSwatches() { if (root) root.querySelectorAll('tbody tr').forEach(syncSwatch); }
+  function resyncSwatches() { if (root) ownBody().querySelectorAll('tr').forEach(syncSwatch); }
 
   async function loadSwatches() {
     if (swatchMap) return;
@@ -1195,7 +1206,7 @@
   }
 
   function fillAll() {
-    root.querySelectorAll('tbody tr').forEach(fillRow);
+    ownBody().querySelectorAll('tr').forEach(fillRow);
   }
 
   function applyEditable() {
@@ -1207,7 +1218,7 @@
     root.querySelectorAll('.bar').forEach((bar) => { bar.inert = !edit; bar.title = edit ? '우클릭: 막대 추가·삭제' : ''; });
     if (!edit) { closeCtx(); if (colorMode === 'classify') closeColorMenu(false); }   // 색 고르기 창 중 '필터'는 일반 모드에서도 쓰므로 그대로 둠
     if (!edit) root.querySelector('.row-add').classList.remove('is-on');
-    root.querySelectorAll('.cell').forEach((input) => {
+    ownBody().querySelectorAll('.cell').forEach((input) => {
       const ok = edit && columnEditable(input.dataset.f);
       input.readOnly = !ok;
       input.tabIndex = ok ? 0 : -1;
@@ -1559,7 +1570,7 @@
   let handle = null;
   let dragRaf = 0;
 
-  const tbodyEl = () => root.querySelector('tbody');
+  const tbodyEl = () => root.querySelector('.table-wrap tbody');
 
   // 폰에서는 표 전체를 CSS zoom 으로 키우고 줄인다. offsetTop/offsetHeight 는 확대 전 길이, getBoundingClientRect 는 화면에 보이는 길이라서,
   // 둘을 섞어 쓰는 곳(선택 상자, 채우기, 행 추가)은 이 배율(z)로 맞춘다. 확대하지 않을 때는 1.
@@ -2058,7 +2069,6 @@
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
       <div class="ink-layout">
-      ${isTrade() ? '<aside class="etc-area" aria-label="기타 표"></aside>' : ''}
       <aside class="brand-panel" aria-label="브랜드별 잉크 개수">
         <div class="brand-panel__head">
           <span class="brand-panel__title">브랜드</span><span class="brand-panel__sum"></span>
@@ -2087,10 +2097,9 @@
           <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>
         </div>
       </div>
+      ${isTrade() ? '<aside class="etc-area" aria-label="기타 표"></aside>' : ''}
       </div>`;
 
-    const etcBox = container.querySelector('.etc-area');          // 잉팔잉사 왼쪽의 [기타] 표 (wish.js 가 같은 방식으로 그림)
-    if (etcBox && window.INKVENTORY_ETC) { window.INKVENTORY_ETC.mount(etcBox); etcMounted = true; }
     const tbody = container.querySelector('tbody');
     menuEl = container.querySelector('.menu');
     menuFor = null;
@@ -2118,6 +2127,8 @@
     applyEditable();
     if (loadState === 'error') loadState = 'idle'; // 오류였다면 화면에 다시 들어올 때 재시도
     load();
+    const etcBox = container.querySelector('.etc-area');          // 잉팔잉사 왼쪽의 [기타] 표 (wish.js 가 같은 방식으로 그림). 위에서 시작한 문서 읽기를 같이 쓰도록 load() 다음에 붙인다
+    if (etcBox && window.INKVENTORY_ETC) { window.INKVENTORY_ETC.mount(etcBox); etcMounted = true; }
 
     const foldBtn = container.querySelector('.fold-btn');
     if (foldBtn) foldBtn.addEventListener('click', () => setFold(!foldOpen));
