@@ -284,6 +284,16 @@ function createListView(cfg) {
     const table = root.querySelector('table.grid');
     const imp = root.querySelector('.wish-import');
     if (imp) imp.hidden = !(cfg.importFile && canEdit() && loadedOnce && !data[t.id].some((r) => !isBlank(t, r)));   // 지금 보는 표가 비어 있을 때 (다른 표에 내용이 있어도 됨)
+    if (!loadedOnce && cfg.sharedDoc && loadState !== 'error') {      // 잉팔잉사의 [기타]: 받아 오는 동안에는 안내 글 상자 대신 제목 행만 있는 표를 그려 둔다 (자리·높이가 바뀌어 위아래로 밀리지 않게)
+      const cols = visCols(t);
+      const total = cols.reduce((n, c) => n + c.w, 0);
+      wrap.hidden = false; msg.hidden = true;
+      table.innerHTML = `<colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join('')}</colgroup>`
+        + `<thead><tr>${cols.map((c) => `<th scope="col">${esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody>`;
+      const fold = root.querySelector('.fold');
+      if (fold) { fold.hidden = true; fold.innerHTML = ''; }
+      return;
+    }
     if (!loadedOnce) {
       wrap.hidden = true; msg.hidden = false;
       msg.textContent = loadState === 'error' ? '불러오지 못했습니다. 새로고침해 주세요.' : '불러오는 중…';
