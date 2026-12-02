@@ -1241,7 +1241,7 @@
     void root.offsetWidth;
     root.classList.add('fold-anim');
     clearTimeout(foldAnimTimer);
-    foldAnimTimer = setTimeout(() => { if (root) root.classList.remove('fold-anim'); }, 400);
+    foldAnimTimer = setTimeout(() => { if (root) root.classList.remove('fold-anim'); }, 320);   // 사이드바와 같은 시간(--dur 260ms) 뒤에 끝
     root.classList.toggle('fold-open', foldOpen);
     root.querySelectorAll('.fold-btn').forEach((b) => b.setAttribute('aria-expanded', String(foldOpen)));
     if (foldTopBtn) foldTopBtn.setAttribute('aria-expanded', String(foldOpen));

@@ -638,13 +638,13 @@ html[data-layout="admin"] main:not(.is-trade):not(.fold-open) td.col-note { bord
 .fold-bar .fold-btn { flex: none; width: auto; min-height: 32px; margin-left: auto; padding: 0 2px 0 8px; background: none; border: 0; }
 .fold-bar .fold-btn:hover { background: none; color: var(--accent); }
 .fold-bar .fold-btn[aria-expanded="true"] .fold-chev { transform: rotate(180deg); }   /* 펼치면 ‹ (옆으로 접기) */
-/* 접은글을 펴고 접을 때(JS 가 .fold-anim 을 잠깐 붙임): 새로 나타나는 열이 오른쪽에서 살짝 밀려 들어오며 선명해진다 */
-@keyframes fold-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fold-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+/* 접은글을 펴고 접을 때(JS 가 .fold-anim 을 잠깐 붙임): 새로 나타나는 열이 사이드바와 같은 움직임(같은 시간·같은 가속)으로 오른쪽 바깥에서 밀려 들어온다 */
+@keyframes fold-slide { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes fold-slide-th { from { transform: translateX(100%) translateY(var(--hdr-y, 0px)); } to { transform: translateY(var(--hdr-y, 0px)); } }
 html[data-layout="admin"] main.fold-anim.fold-open td.col-canPortion, html[data-layout="admin"] main.fold-anim.fold-open td.col-portions, html[data-layout="admin"] main.fold-anim.fold-open td.col-price,
-html[data-layout="admin"] main.fold-anim:not(.fold-open) td.col-note { animation: fold-slide .3s var(--ease) both; }
+html[data-layout="admin"] main.fold-anim:not(.fold-open) td.col-note { animation: fold-slide var(--dur) var(--ease) both; }
 html[data-layout="admin"] main.fold-anim.fold-open th.col-canPortion, html[data-layout="admin"] main.fold-anim.fold-open th.col-portions, html[data-layout="admin"] main.fold-anim.fold-open th.col-price,
-html[data-layout="admin"] main.fold-anim:not(.fold-open) th.col-note { animation: fold-fade .3s var(--ease) both; }
+html[data-layout="admin"] main.fold-anim:not(.fold-open) th.col-note { animation: fold-slide-th var(--dur) var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { main.fold-anim td, main.fold-anim th { animation: none !important; } }
 
 /* 잔량 막대 우클릭(폰은 길게 누르기) 메뉴: 막대 추가 / 이 막대 삭제 */
