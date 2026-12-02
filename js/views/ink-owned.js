@@ -42,9 +42,9 @@
     { key: 'kind',     label: '본병/소분',       width: 128, pick: true },   // 클릭하면 드롭다운
     { key: 'swatch',   label: '발색',            width: 64 },                // 잉크 발색 사진이 들어가는 원 (img/swatch/ 의 사진)
     { key: 'level',    label: '잔량',            width: 205 },               // 막대 180px + 좌우 여백 12px씩 + 오른쪽 선 1px
-    { key: 'note',     label: '비고',            width: 180, max: 300 },
+    { key: 'note',     label: '비고',            width: 215, max: 300 },          // 접은글을 펼치면 사라지는 열: 펼쳤을 때 나타나는 세 열(84+67+64)의 폭 합과 같게 둠
     { key: 'canPortion', label: '소분 가능', width: 84, toggle: true },              // 알약 모양 스위치 (켜짐 = 소분 가능). 글자 칸이 아니라서 공개 문서의 canPortion(true/false)로 저장
-    { key: 'portions', label: '잉팔잉사 (5ml)', width: 82, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
+    { key: 'portions', label: '잉팔잉사 (5ml)', width: 67, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
     { key: 'price',    label: '가격',            width: 64, max: 50, lockable: true },      // 숫자 네 자리가 딱 맞는 너비
   ];
   const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
