@@ -706,15 +706,6 @@ html[data-layout="normal"] .table-wrap { width: auto; max-width: 100%; }
 html[data-layout="admin"] .is-trade .etc-area { width: 241px; }
 .is-trade .etc-area:has(.exch-empty:not([hidden])) { display: none; }
 .etc-area .wish-layout { max-width: none; margin: 0; }
-.add-row-btn { display: none; }
-@media (max-width: 800px) {          /* 폰: 행 추가 아이콘이 없으니 표 아래에 [+ 행 추가] 버튼 (관리자 모드) */
-  .is-editable .add-row-btn {
-    display: block; width: 100%; height: 40px; margin-top: 8px; padding: 0;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
-    font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer;
-  }
-  .is-editable .add-row-btn:active { background: var(--accent-soft); }
-}
 html[data-layout] .etc-area .wish-layout .table-area { margin-left: 0; }
 html[data-layout="normal"] .etc-area .wish-layout .table-area { padding-left: 0; }
 .is-trade .ink-layout { justify-content: center; }

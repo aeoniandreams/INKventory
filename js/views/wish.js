@@ -987,7 +987,6 @@ function createListView(cfg) {
             ${cfg.noFill ? '' : `<div class="sel-box" hidden></div>
             <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>`}
           </div>
-          ${cfg.addButton ? '<button class="add-row-btn" type="button">+ 행 추가</button>' : ''}
           <div class="wish-import" hidden>
             <button class="btn" type="button">파일에서 불러오기</button>
             <input type="file" accept=".json,application/json" hidden>
@@ -1001,8 +1000,6 @@ function createListView(cfg) {
     setupZoom(container);
     setupImport(container);
     const wrap = container.querySelector('.table-wrap');
-    const addBtn = container.querySelector('.add-row-btn');       // 폰에서 눈에 보이는 행 추가 버튼 (표 맨 아래에 한 행 추가). 길게 누르는 메뉴도 그대로 쓸 수 있다
-    if (addBtn) addBtn.addEventListener('click', () => insertRow(rowsOf().length));
 
     const tabsEl = container.querySelector('.wish-tabs');
     if (tabsEl) {                      // 잉크/만년필 버튼 줄이 붙는 높이만큼 아래에 제목 행이 붙도록 거리를 정한다 (--stick-n)
@@ -1198,7 +1195,7 @@ function createListView(cfg) {
 
   // 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열). 따로 주소가 없고, 잉팔잉사 화면(ink-owned.js)이 자기 왼쪽 칸에 끼워 넣는다. 회색·굵게·정렬 없이 글자 입력, 행 추가·삭제, 끌어서 채우기만.
   const etc = createListView({
-    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, addButton: true, naturalWidth: 360,
+    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, flags: [], noSort: true, naturalWidth: 360,
     tabs: [
       { id: 'ink', label: '기타', field: 'tradeEtc', empty: '', cols: [
         { k: 'text', label: '기타', w: 71, max: 300 },
