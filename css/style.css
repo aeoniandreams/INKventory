@@ -938,6 +938,10 @@ html[data-layout="admin"] .is-trade .info-card { margin-left: 21px; }   /* 관�
   .info-card:not(.is-collapsed) .info-card__chev { transform: rotate(180deg); }
   .info-card.is-collapsed .info-card__body { display: none; }
   .info-card__body { font-size: 12px; line-height: 1.65; }
+  html[data-layout="admin"] .is-trade .info-card { margin-left: 0; }            /* 폰에서는 JS(syncInfoWidth)가 잉팔잉사 표와 같은 폭·위치로 맞춤 */
+  .info-card__head { height: 30px; }
+  .info-card__toggle { font-size: 12px; }
+  .info-card__edit { width: 24px; height: 24px; margin-right: 4px; }
 }
 .exch-table tr.is-bold .cell, .exch-table tr.is-bold .cell-wrap::after, .exch-table tr.is-bold .xc { font-weight: 700; }   /* 행 전체 굵게 (관리자: 행 메뉴 → 굵게) */
 

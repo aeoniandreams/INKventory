@@ -212,6 +212,7 @@
   // 칸을 누르면(포커스) 그 행이 선택된 것이고, 창은 그 행 바로 위에 뜬다 (위쪽에 자리가 없으면 아래). [행 추가]는 선택한 행 아래에 새 행을 더한다.
   // 알림창(dialog)은 맨 위 층이라 창도 그 안에 둬야 보인다.
   let exSel = -1;
+  let exSelK = 'brand';   // 선택한 칸의 열
   let exPop = null;
   function syncExPop() {
     if (!exPop) return;
@@ -233,7 +234,10 @@
     const ph = exPop.offsetHeight;
     let top = rr.top - ph - 4;
     if (top < cr.top - 8) top = rr.bottom + 4;                                      // 위쪽에 자리가 없으면 선택한 행 아래
-    let left = (Math.max(rr.left, cr.left) + Math.min(rr.right, cr.right)) / 2 - pw / 2;     // 행의 가로 중앙
+    const cellEl = tr.querySelector(`textarea[data-k="${exSelK}"]`);
+    const cell = (cellEl && cellEl.closest('td')) || tr.cells[0];                              // 선택한 칸 위 가운데 (칸이 잘려 보이면 보이는 부분의 가운데)
+    const cb = cell.getBoundingClientRect();
+    let left = (Math.max(cb.left, cr.left) + Math.min(cb.right, cr.right)) / 2 - pw / 2;
     left = Math.max(8, Math.min(left, document.documentElement.clientWidth - pw - 8));
     exPop.style.left = left + 'px';
     exPop.style.top = top + 'px';
@@ -357,6 +361,7 @@
       const t = e.target.closest('textarea[data-i]');
       if (!t || !ctx.editable) return;
       exSel = Number(t.dataset.i);
+      exSelK = t.dataset.k;
       ensureExPop();
       positionExPop();
     });

@@ -807,7 +807,7 @@
     const clampZ = (n) => Math.floor(Math.max(minZoom(), Math.min(ZOOM_MAX, n)) * 1000) / 1000;
     let z = startZoom();
     let follow = true;   // 아직 손가락으로 조절한 적이 없으면 시작 배율에 계속 맞춤 (돌려서 가로로 봐도, 일반 ↔ 관리자 배치가 바뀌어도)
-    const apply = (n) => { z = clampZ(n); container.style.setProperty('--tz', String(z)); if (hscrollSync) hscrollSync(); if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.syncZoom(); };   // [기타] 표(잉팔잉사 화면)도 같은 배율로
+    const apply = (n) => { z = clampZ(n); container.style.setProperty('--tz', String(z)); if (hscrollSync) hscrollSync(); if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.syncZoom(); syncInfoWidth(); };   // [기타] 표(잉팔잉사 화면)도 같은 배율로, 안내 카드는 표 폭에 맞춤
     apply(z);
     zoomRefresh = () => apply(follow ? startZoom() : z);
 
@@ -931,6 +931,19 @@
     card.querySelector('.info-card__edit').hidden = !noticeEditable();
     card.classList.toggle('is-collapsed', !infoOpen);
     card.querySelector('.info-card__toggle').setAttribute('aria-expanded', String(infoOpen));
+    syncInfoWidth();
+  }
+
+  // 폰: 안내 카드의 가로 폭·위치를 잉팔잉사 표(눈에 보이는 상자)와 똑같이 맞춘다. 표 폭은 배율(--tz)과 화면 폭에 따라 달라지므로 그때마다 다시 잰다. 데스크톱은 CSS 가 정함.
+  function syncInfoWidth() {
+    const card = infoCard();
+    if (!card) return;
+    const wrap = root.querySelector('.table-area .table-wrap');
+    const lay = root.querySelector('.ink-layout');
+    if (!wrap || !lay || !window.matchMedia('(max-width: 800px)').matches) { card.style.width = ''; card.style.marginLeft = ''; return; }
+    const wr = wrap.getBoundingClientRect();
+    card.style.width = `${wr.width}px`;
+    card.style.marginLeft = `${wr.left - lay.getBoundingClientRect().left}px`;
   }
 
   function editNotice() {
