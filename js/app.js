@@ -489,7 +489,34 @@
     setTimeout(updateScrollBtns, 0);
   }
 
+  // 새로고침하면 브라우저가 이전 스크롤 위치를 (표가 불러와진 뒤에) 되돌려 놓는데, 몇 px 만 내려가 있던 위치까지 되돌리면
+  // 고정된 제목 행 아래로 첫 행이 일부 가려져 보인다. 그래서 브라우저의 자동 복원은 끄고, 눈에 띄게 내려가 있던 경우(SCROLL_MIN 이상)만
+  // 표가 충분히 길어진 뒤 직접 되돌린다. 작게 내려가 있던 경우는 맨 위에서 시작. (손으로 스크롤을 시작하면 되돌리지 않음)
+  const SCROLL_KEY = 'inkventory.scrollpos';
+  const SCROLL_MIN = 120;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  window.addEventListener('pagehide', () => {
+    try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ h: location.hash, y: Math.round(window.scrollY) })); } catch (e) {}
+  });
+  function restoreScrollAfterReload() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || 'null'); sessionStorage.removeItem(SCROLL_KEY); } catch (e) {}
+    const nav = window.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (!saved || saved.h !== location.hash || !(saved.y >= SCROLL_MIN) || !nav || nav.type !== 'reload') return;
+    let moved = false;
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+    let tries = 0;
+    const go = () => {
+      if (moved) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max >= saved.y || tries++ >= 25) { window.scrollTo(0, Math.max(0, Math.min(saved.y, max))); return; }
+      setTimeout(go, 150);     // 표가 아직 짧으면 (불러오는 중) 잠시 뒤 다시
+    };
+    go();
+  }
+
   renderNav();
   render();
   appStarted = true;
+  restoreScrollAfterReload();
 })();
