@@ -829,9 +829,12 @@
       const k = p.nz / p.z;
       follow = false;
       apply(p.nz);
-      wrap.scrollLeft = (p.sl + p.cx) * k - p.cx;
+      // 손가락이 닿은 표(p.w: 잉팔잉사 표 또는 [기타] 표)의 손가락 사이 점이 제자리에 있게 하고, 다른 표도 같은 비율로 옆 스크롤 위치를 맞춘다
+      const other = p.w === wrap ? container.querySelector('.etc-area .table-wrap') : wrap;
+      if (other) other.scrollLeft *= k;
+      p.w.scrollLeft = (p.sl + p.cx) * k - p.cx;
       // 세로는 페이지가 스크롤되므로, 손가락 사이의 점이 같은 화면 높이에 있도록 페이지를 스크롤한다
-      window.scrollBy(0, wrap.getBoundingClientRect().top + p.cy * k - (p.top + p.cy));
+      window.scrollBy(0, p.w.getBoundingClientRect().top + p.cy * k - (p.top + p.cy));
       if (pw) pw.sync(z);
     }
     function endPinch() {
@@ -841,23 +844,30 @@
       pw = undefined;
     }
 
-    wrap.addEventListener('touchstart', (e) => {
+    // 잉팔잉사 표뿐 아니라 옆의 [기타] 표를 두 손가락으로 만져도 같이 확대·축소된다 (두 표는 늘 같은 배율).
+    // [기타] 표는 나중에 그려지고 다시 그려지기도 해서, 표 상자 대신 그 바깥 칸(.etc-area)에서 이벤트를 받는다.
+    const etcArea = container.querySelector('.etc-area');
+    const onStart = (e, box) => {
       endPinch();                                           // 손가락 수가 바뀌면(세 손가락 등) 하던 확대를 먼저 끝낸다
       if (e.touches.length === 2 && active()) {
-        const r = wrap.getBoundingClientRect();
+        const w = box === wrap ? wrap : (box.querySelector('.table-wrap') || wrap);
+        const r = w.getBoundingClientRect();
         pinch = {
+          w,
           d: dist(e.touches),
           z: z,
           nz: z,
           cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left,
           cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top,
           top: r.top,
-          sl: wrap.scrollLeft,
+          sl: w.scrollLeft,
         };
       }
-    }, { passive: true });
+    };
+    wrap.addEventListener('touchstart', (e) => onStart(e, wrap), { passive: true });
+    if (etcArea) etcArea.addEventListener('touchstart', (e) => onStart(e, etcArea), { passive: true });
 
-    wrap.addEventListener('touchmove', (e) => {
+    const onMove = (e) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();                                   // 두 손가락일 때는 브라우저의 화면 확대 대신 표를 확대
       const nz = clampZ(pinch.z * (dist(e.touches) / pinch.d));
@@ -868,13 +878,18 @@
       hint.classList.add('is-on');
       clearTimeout(hintTimer);
       hintTimer = setTimeout(() => hint.classList.remove('is-on'), 900);
-    }, { passive: false });
+    };
+    wrap.addEventListener('touchmove', onMove, { passive: false });
+    if (etcArea) etcArea.addEventListener('touchmove', onMove, { passive: false });
 
     const end = (e) => {
       if (e.touches.length < 2) endPinch();
     };
-    wrap.addEventListener('touchend', end, { passive: true });
-    wrap.addEventListener('touchcancel', end, { passive: true });
+    [wrap, etcArea].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('touchend', end, { passive: true });
+      el.addEventListener('touchcancel', end, { passive: true });
+    });
   }
 
   // ── 잉팔잉사 처음 접속 알림창 (ink-notice.js) ──

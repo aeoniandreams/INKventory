@@ -121,6 +121,7 @@
     return (Array.isArray(rows) ? rows : []).slice(0, EX_MAX_ROWS).map((r) => {
       const o = {};
       EX_COLS.forEach((c) => { o[c.k] = str(r && r[c.k], c.max); });
+      if (r && r.bold === true) o.bold = true;       // 행 전체 굵게 (켜진 행만 저장)
       return o;
     });
   }
@@ -137,11 +138,11 @@
     el.querySelectorAll(':scope > div').forEach((d) => { if (d.textContent.startsWith('- ')) d.classList.add('bullet'); });   // "- " 로 시작하는 줄은 걸어 들여쓰기
   }
 
-  const BLANK = () => ({ brand: '', name: '', note: '' });
+  const BLANK = () => ({ brand: '', name: '', note: '', bold: false });
   const isBlank = (r) => !EX_COLS.some((c) => String(r[c.k]).trim());
 
   function exRowHtml(r, i, admin) {
-    let h = `<tr data-i="${i}">`;
+    let h = `<tr data-i="${i}"${r.bold ? ' class="is-bold"' : ''}>`;
     EX_COLS.forEach((c) => {
       if (admin) h += `<td><div class="cell-wrap" data-v="${esc(r[c.k])}"><textarea class="cell" rows="1" data-i="${i}" data-k="${c.k}" maxlength="${c.max}" aria-label="${esc(c.label)} ${i + 1}행" autocomplete="off" spellcheck="false">${esc(r[c.k])}</textarea></div></td>`;
       else h += `<td><div class="xc">${esc(r[c.k])}</div></td>`;
@@ -176,6 +177,73 @@
     if (f) f.focus();
   }
 
+  // 행 추가·삭제·굵게 (관리자): 행을 우클릭(폰은 길게 누르기)하면 뜨는 메뉴에서. 아래 "+ 행 추가" 버튼은 맨 아래에 더한다.
+  function insertExchangeRow(idx) {
+    if (ctx.exchange.length >= EX_MAX_ROWS) return;
+    ctx.exchange.splice(idx, 0, BLANK());
+    renderExchange();
+    const f = dlg.querySelector(`.notice-exch textarea[data-i="${idx}"][data-k="brand"]`);
+    if (f) f.focus();
+  }
+  function deleteExchangeRow(idx) {
+    if (!ctx.exchange[idx]) return;
+    ctx.exchange.splice(idx, 1);
+    renderExchange();
+    scheduleExchange();
+  }
+  function toggleExchangeBold(idx) {
+    const r = ctx.exchange[idx];
+    if (!r) return;
+    r.bold = !r.bold;
+    const tr = dlg.querySelector(`.notice-exch tr[data-i="${idx}"]`);
+    if (tr) tr.classList.toggle('is-bold', r.bold);
+    scheduleExchange();
+  }
+  let exMenu = null;
+  let exMenuRow = -1;
+  function closeExMenu() { if (exMenu) exMenu.hidden = true; exMenuRow = -1; }
+  function runExMenu(act) {
+    const i = exMenuRow;
+    closeExMenu();
+    if (act === 'bold') toggleExchangeBold(i);
+    else if (act === 'above') insertExchangeRow(i);
+    else if (act === 'below') insertExchangeRow(i + 1);
+    else if (act === 'del') deleteExchangeRow(i);
+  }
+  function ensureExMenu() {
+    if (exMenu) return exMenu;
+    exMenu = document.createElement('ul');
+    exMenu.className = 'menu ctx-menu';
+    exMenu.setAttribute('role', 'menu');
+    exMenu.setAttribute('aria-label', '행');
+    exMenu.hidden = true;
+    exMenu.innerHTML = '<li role="menuitem" tabindex="-1" data-act="bold">굵게</li>'
+      + '<li class="menu-sep" role="separator" aria-hidden="true"></li>'
+      + '<li role="menuitem" tabindex="-1" data-act="above">위에 행 추가</li><li role="menuitem" tabindex="-1" data-act="below">아래에 행 추가</li>'
+      + '<li class="menu-sep" role="separator" aria-hidden="true"></li><li role="menuitem" tabindex="-1" data-act="del" class="menu-danger">행 삭제</li>';
+    dlg.appendChild(exMenu);        // 알림창(dialog)은 맨 위 층이라 메뉴도 그 안에 둬야 보인다
+    exMenu.addEventListener('click', (e) => { const li = e.target.closest('[role="menuitem"]'); if (li) runExMenu(li.dataset.act); });
+    exMenu.addEventListener('keydown', (e) => {
+      const items = [...exMenu.querySelectorAll('[role="menuitem"]')];
+      const n = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(n + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(n - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (n >= 0) runExMenu(items[n].dataset.act); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeExMenu(); }
+    });
+    return exMenu;
+  }
+  function openExMenu(x, y, i) {
+    if (!ctx.exchange[i]) return;
+    const el = ensureExMenu();
+    exMenuRow = i;
+    el.querySelector('[data-act="bold"]').textContent = ctx.exchange[i].bold ? '굵게 해제' : '굵게';
+    el.hidden = false;
+    el.style.left = Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8)) + 'px';
+    el.style.top = Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8)) + 'px';
+    el.querySelector('[role="menuitem"]').focus();
+  }
+
   // 편집 내용을 잠시 모았다가 저장 요청 (닫을 때는 바로). 완전히 빈 행은 저장하지 않는다.
   function scheduleExchange() { clearTimeout(exTimer); exTimer = setTimeout(flushExchange, 600); }
   function flushExchange() {
@@ -191,6 +259,7 @@
 
   function setTab(t) {
     tab = t;
+    closeExMenu();
     dlg.querySelectorAll('.notice-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     dlg.querySelector('.notice-body').hidden = t !== 'info';
     dlg.querySelector('.notice-exch').hidden = t !== 'exch';
@@ -234,7 +303,7 @@
     const editor = q('.notice-editor');
 
     q('[data-ok]').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { flushExchange(); if (ctx.onClose) ctx.onClose(); });
+    dlg.addEventListener('close', () => { closeExMenu(); flushExchange(); if (ctx.onClose) ctx.onClose(); });
     q('.notice-tabs').addEventListener('click', (e) => { const b = e.target.closest('.notice-tab'); if (b) setTab(b.dataset.tab); });
     const ex = q('.notice-exch');
     // 교환 표 편집 (관리자): 입력 → 데이터에 반영 + 잠시 뒤 저장, 모두 지운 행은 삭제, Enter 는 아래 행의 같은 열로
@@ -257,6 +326,33 @@
       else addExchangeRow(t.dataset.k);                                      // 맨 아래 행에서 Enter → 새 행의 같은 열
     });
     ex.addEventListener('click', (e) => { if (e.target.closest('.x-add')) addExchangeRow(); });
+    // 행 메뉴: 우클릭, 폰은 길게 누르기 (관리자만)
+    let longPress = null;
+    const cancelLongPress = () => { if (longPress) { clearTimeout(longPress.timer); longPress = null; } };
+    ex.addEventListener('contextmenu', (e) => {
+      const tr = e.target.closest('tbody tr');
+      if (!tr || !ctx.editable) return;
+      e.preventDefault();
+      cancelLongPress();
+      let x = e.clientX;
+      let y = e.clientY;
+      if (!x && !y) { const r = tr.getBoundingClientRect(); x = r.left + 24; y = r.bottom; }   // 키보드로 열었을 때
+      openExMenu(x, y, Number(tr.dataset.i));
+    });
+    ex.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !ctx.editable) return;
+      const tr = e.target.closest('tbody tr');
+      if (!tr) return;
+      cancelLongPress();
+      const i = Number(tr.dataset.i);
+      longPress = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { longPress = null; openExMenu(e.clientX, e.clientY, i); }, 550) };
+    });
+    ex.addEventListener('pointermove', (e) => { if (longPress && Math.hypot(e.clientX - longPress.x, e.clientY - longPress.y) > 8) cancelLongPress(); });
+    ex.addEventListener('pointerup', cancelLongPress);
+    ex.addEventListener('pointercancel', cancelLongPress);
+    ex.addEventListener('scroll', () => { closeExMenu(); cancelLongPress(); }, { passive: true });
+    dlg.addEventListener('pointerdown', (e) => { if (exMenu && !exMenu.hidden && !exMenu.contains(e.target)) closeExMenu(); });
+    window.addEventListener('resize', closeExMenu);
     // 모두 지운 행은 포커스가 다른 칸으로 옮겨 간 뒤에 없앤다
     ex.addEventListener('focusout', () => {
       setTimeout(() => {
