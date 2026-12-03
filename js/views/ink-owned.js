@@ -100,11 +100,12 @@
   // 보유 잉크의 본병/소분 필터 ('' = 전체, '본병' / '소분'): 제목 줄의 본병/소분 칸 chevron 으로 고른다. 관리자 모드(본병/소분 열이 보일 때)에서만 적용되고, 화면에 다시 들어오면 전체로 돌아온다.
   let kindFilter = '';
   const kindFilterOn = () => !isTrade() && !!kindFilter && isAdminMode();
-  // 발색 색 필터 ('' = 전체, 또는 색 키): 제목 줄의 발색 칸 chevron 으로 고른다. 본병/소분 필터와 같이 켜면 둘 다 맞는 행만 나온다.
+  // 발색 색 필터 ('' = 전체, 색 키, 또는 COLOR_NONE = 색을 하나도 고르지 않은 행만): 제목 줄의 발색 칸 chevron 으로 고른다. 본병/소분 필터와 같이 켜면 둘 다 맞는 행만 나온다.
+  const COLOR_NONE = '__none';
   let colorFilter = '';
   const colorFilterOn = () => !isTrade() && !!colorFilter;   // 일반 모드에서도 쓴다 (색 분류를 고치는 것만 관리자 모드)
   // 검색 ('ink search' 칸): 브랜드·잉크명·비고 글자에 입력한 단어가 모두 들어 있는 행만 보인다 (공백으로 나눈 단어 모두, 대소문자 무시). 보유 잉크에서만, 일반·관리자 모드 모두. 화면에 다시 들어오면 비워진다.
-  // 다른 필터와 같이 켜면 모두 맞는 행만 나오고, 켜져 있는 동안에는 행 추가를 쓰지 않는다.
+  // 검색은 다른 필터(본병/소분·색)와 무관하게 전체 행에서 찾는다 (검색어가 있는 동안은 그 필터들이 꺼진 것처럼 동작하고, 검색어를 지우면 다시 적용). 켜져 있는 동안에는 행 추가를 쓰지 않는다.
   let searchQuery = '';
   const searchTokens = () => searchQuery.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
   const searchOn = () => !isTrade() && searchTokens().length > 0;
@@ -118,10 +119,9 @@
   const shownIds = () => {
     if (isTrade()) return order.filter((id) => data[id] && data[id].hasPortions);
     if (!anyFilterOn()) return order;
-    const toks = searchOn() ? searchTokens() : null;
+    if (searchOn()) { const toks = searchTokens(); return order.filter((id) => searchHit(id, toks)); }
     return order.filter((id) => (!kindFilterOn() || String((data[id] && data[id].kind) || '').startsWith(kindFilter))
-      && (!colorFilterOn() || colorsOf(id).includes(colorFilter))
-      && (!toks || searchHit(id, toks)));
+      && (!colorFilterOn() || (colorFilter === COLOR_NONE ? colorsOf(id).length === 0 : colorsOf(id).includes(colorFilter))));
   };
   const pending = new Map();    // 아직 저장 안 된 변경. 키: "id|필드" 또는 "@order"
   let saveTimer = null;
@@ -701,17 +701,12 @@
   let exportTopBtn = null;   // 잉팔잉사 상단 바의 이미지 저장 버튼
   let helpTopBtn = null;     // 잉팔잉사 상단 바의 교환(교환 목록 창) 버튼
   let searchTopBox = null;   // 보유 잉크 상단 바(데스크톱)의 ink search 칸
-  let topSpacer = null;      // 보유 잉크 상단 바: 제목·저장됨 문구와 오른쪽 버튼 사이를 밀어내는 빈칸
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
 
   function teardownBrandDrawer() {
     if (searchTopBox) searchTopBox.remove();
     searchTopBox = null;
-    if (topSpacer) topSpacer.remove();
-    topSpacer = null;
-    const tb = document.querySelector('.topbar');
-    if (tb) tb.classList.remove('is-owned');
     if (exportTopBtn) exportTopBtn.remove();
     exportTopBtn = null;
     if (helpTopBtn) helpTopBtn.remove();
@@ -787,11 +782,6 @@
       return;
     }
     // 보유 잉크: 상단 바는 [제목][저장됨 문구] … [ink search(데스크톱)][접은글][정렬][브랜드 사이드바 버튼(폰)] (만드는 순서가 곧 늘어서는 순서). 저장됨 문구는 제목 바로 오른쪽.
-    topbar.classList.add('is-owned');
-    const saveEl = document.getElementById('saveStatus');
-    topSpacer = document.createElement('span');
-    topSpacer.className = 'topbar__sp';
-    if (saveEl) saveEl.after(topSpacer); else topbar.appendChild(topSpacer);
     searchTopBox = makeSearchBox();
     topbar.appendChild(searchTopBox);
     foldTopBtn = document.createElement('button');
@@ -1599,7 +1589,7 @@
   let colorTarget = '';     // classify 일 때 대상 행 id
   let colorAnchor = null;   // 창을 붙여 둘 칸 (제목 칸 또는 발색 칸)
   const colorBtn = () => root && root.querySelector('.th-filter[data-f="swatch"]');
-  const colorName = (k) => (COLOR_OPTIONS.find((o) => o.k === k) || {}).n || '';
+  const colorName = (k) => (k === COLOR_NONE ? '색 미분류' : (COLOR_OPTIONS.find((o) => o.k === k) || {}).n || '');
 
   function placeColorMenu() {
     if (!root || !cMenuEl || !colorAnchor) return;
@@ -1623,7 +1613,8 @@
     const filter = colorMode === 'filter';
     const picked = filter ? (colorFilter ? [colorFilter] : []) : colorsOf(colorTarget);
     const dots = COLOR_OPTIONS.map((o) => `<button class="color-dot" type="button" data-c="${o.k}" style="--dot:${o.c}" title="${o.n}" aria-label="${o.n}" aria-pressed="${picked.includes(o.k)}"></button>`).join('');
-    cMenuEl.innerHTML = `<p class="color-cap">${filter ? '필터' : '복수 선택 가능'}</p><div class="color-grid">${dots}</div>`
+    const none = filter ? `<button class="color-dot color-none" type="button" data-c="${COLOR_NONE}" title="색 미분류 (색을 고르지 않은 행)" aria-label="색 미분류 (색을 고르지 않은 행)" aria-pressed="${picked.includes(COLOR_NONE)}"></button>` : '';
+    cMenuEl.innerHTML = `<p class="color-cap">${filter ? '필터' : '복수 선택 가능'}</p><div class="color-grid">${dots}${none}</div>`
       + (picked.length ? `<button class="color-clear" type="button">${filter ? '필터 해제' : '모두 해제'}</button>` : '');
     if (!cMenuEl.hidden) placeColorMenu();
     if (focusKey) { const d = cMenuEl.querySelector(`.color-dot[data-c="${focusKey}"]`); if (d) d.focus({ preventScroll: true }); }
@@ -1682,7 +1673,7 @@
 
   // 색 하나를 눌렀을 때
   function pickColor(k) {
-    if (colorMode === 'filter') { setColorFilter(k === colorFilter ? '' : k); return; }
+    if (colorMode === 'filter') { if (k === COLOR_NONE || COLOR_KEYS.includes(k)) setColorFilter(k === colorFilter ? '' : k); return; }
     if (colorMode !== 'classify' || !canEdit() || !COLOR_KEYS.includes(k)) return;
     const cur = new Set(colorsOf(colorTarget));
     if (cur.has(k)) cur.delete(k); else cur.add(k);

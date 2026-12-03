@@ -266,7 +266,7 @@ button { font: inherit; color: inherit; }
 /* 폰(800px 이하): 브랜드 패널은 오른쪽에서 밀려 나오는 사이드바. 상단 바 오른쪽 버튼(.brand-toggle)으로 열고,
    어두운 부분(.backdrop)을 누르거나 Esc, 브랜드 선택으로 닫는다. */
 .brand-toggle { display: none; }
-.topbar__title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar__title { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 801px) {
   .brand-panel { position: sticky; top: calc(var(--topbar-h) + var(--gap-n, 12) * 1px); }   /* 표가 페이지와 함께 스크롤돼도 브랜드 목록은 따라온다 */
 }
@@ -289,9 +289,7 @@ button { font: inherit; color: inherit; }
   .brand-panel__head { min-height: var(--topbar-h); background: var(--surface); padding-left: 24px; }
 }
 
-/* 보유 잉크 상단 바: [제목][저장됨] … [ink search][접은글][정렬]. 저장됨 문구는 제목 바로 오른쪽 (JS 가 .is-owned 와 빈칸 .topbar__sp 를 붙임). */
-.topbar.is-owned .topbar__title { flex: 0 1 auto; }
-.topbar.is-owned .save-status { margin-left: 0; }
+/* 상단 바(모든 화면): [제목][저장됨] … [오른쪽 버튼들]. 저장됨 문구는 제목 바로 오른쪽, 빈칸 .topbar__sp 가 나머지를 밀어낸다. */
 .topbar__sp { flex: 1 1 0; min-width: 0; }
 /* ink search 칸 (알약): 데스크톱은 상단 바, 폰은 브랜드 사이드바 맨 위 */
 .sbox { position: relative; display: flex; align-items: center; flex: none; }
@@ -488,6 +486,16 @@ html[data-mode="normal"] .grid th.col-kind { cursor: default; }
   border-right: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: rotate(45deg);
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, .55));
 }
+/* 색 미분류 필터: 속이 빈 테두리 원 + 원을 가로지르는 X (색을 하나도 고르지 않은 행만 보기) */
+.color-dot.color-none {
+  --x: #8a90a0; background:
+    linear-gradient(45deg, transparent calc(50% - .8px), var(--x) calc(50% - .8px), var(--x) calc(50% + .8px), transparent calc(50% + .8px)),
+    linear-gradient(-45deg, transparent calc(50% - .8px), var(--x) calc(50% - .8px), var(--x) calc(50% + .8px), transparent calc(50% + .8px));
+  box-shadow: inset 0 0 0 1.5px var(--x);
+}
+@media (hover: hover) { .color-dot.color-none:hover { box-shadow: inset 0 0 0 1.5px var(--x), 0 0 0 2px var(--line); } }
+.color-dot.color-none[aria-pressed="true"] { --x: var(--accent); box-shadow: inset 0 0 0 1.5px var(--x), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.color-dot.color-none[aria-pressed="true"]::after { content: none; }
 .color-clear {
   display: block; width: 100%; margin-top: 10px; padding: 7px 8px; border: 0; border-radius: 6px;
   background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-align: center;
@@ -506,7 +514,7 @@ html[data-mode="normal"] .grid th.col-kind { cursor: default; }
 .notice[hidden] { display: none; }
 
 /* 상단 바: 저장 상태 */
-.save-status { margin-left: auto; font-size: 12px; color: var(--muted); }
+.save-status { font-size: 12px; color: var(--muted); }
 .save-status[hidden] { display: none; }
 .save-status[data-state="error"], .save-status[data-state="denied"] { color: #b3261e; }
 @media (hover: hover) {
