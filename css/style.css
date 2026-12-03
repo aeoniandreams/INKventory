@@ -334,7 +334,7 @@ button { font: inherit; color: inherit; }
   /* 최소 너비는 JS가 열 너비의 합으로 지정(인라인). 잔량 열(<col> 너비 없음)만 남는 너비를 가져간다. */
   width: 100%;
   table-layout: fixed; border-collapse: separate; border-spacing: 0;
-  font-size: 14px;
+  font-size: 13px;   /* 내용 칸 글씨 (데스크톱 시험: 전에는 14px. 폰은 아래 터치 기기 규칙에서 이미 13px) */
 }
 .grid th, .grid td {
   border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
@@ -939,7 +939,7 @@ html[data-layout="admin"] .is-trade .info-card { margin-left: 21px; }   /* 관�
   .info-card.is-collapsed .info-card__body { display: none; }
   .info-card__body { font-size: 12px; line-height: 1.65; }
   html[data-layout="admin"] .is-trade .info-card { margin-left: 0; }            /* 폰에서는 JS(syncInfoWidth)가 잉팔잉사 표와 같은 폭·위치로 맞춤 */
-  .info-card__head { height: 30px; }
+  .info-card__head { height: 35px; }
   .info-card__toggle { font-size: 12px; }
   .info-card__edit { width: 24px; height: 24px; margin-right: 4px; }
 }
