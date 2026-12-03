@@ -317,6 +317,9 @@ button { font: inherit; color: inherit; }
   overflow: clip;
   background: var(--surface);
   border: 1px solid var(--line); border-radius: 4px;
+  /* 좌우 바깥 세로선은 표 상자의 테두리가 아니라 첫·마지막 칸의 테두리로 그린다(상자 테두리는 투명, 너비 계산은 그대로).
+     상자 테두리는 제목 행의 바탕색 가림막(box-shadow)이 덮지 못해서, 스크롤하면 제목 행 위 틈으로 내용 행의 세로선이 비쳐 보였다. */
+  border-left-color: transparent; border-right-color: transparent; background-clip: padding-box;
 }
 .table-wrap.is-hscroll { overflow-x: auto; overflow-y: hidden; }
 /* 긴 표가 가로로 스크롤될 때 화면 맨 아래에 떠 있는 가로 스크롤 막대 (JS createHBar). 터치 기기에서는 쓰지 않는다. */
@@ -337,7 +340,7 @@ button { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
   padding: 0 12px; text-align: left;
 }
-.grid th:last-child, .grid td:last-child { border-right: 0; }
+.grid th:first-child, .grid td:first-child { border-left: 1px solid var(--line); }   /* 좌우 바깥 세로선 (오른쪽 선은 모든 칸의 border-right 가 이미 그린다) */
 .grid tbody tr:last-child td { border-bottom: 0; }
 .grid thead th {
   position: sticky; top: calc(var(--topbar-h) + var(--stick-n, 0) * 1px); z-index: 2;     /* 스크롤해도 처음 자리(상단 바 아래 표 위 여백만큼)에 붙어 있다 */
@@ -629,8 +632,6 @@ html[data-layout="admin"] main:not(.is-trade):not(.fold-open) .col-canPortion,
 html[data-layout="admin"] main:not(.is-trade):not(.fold-open) .col-portions,
 html[data-layout="admin"] main:not(.is-trade):not(.fold-open) .col-price,
 html[data-layout="admin"] main:not(.is-trade).fold-open .col-note { display: none; }
-html[data-layout="admin"] main:not(.is-trade):not(.fold-open) th.col-note,
-html[data-layout="admin"] main:not(.is-trade):not(.fold-open) td.col-note { border-right: 0; }   /* 접혔을 때는 비고 열이 맨 오른쪽 */
 /* 접은글 줄: 왼쪽에 (폰에서만) 확대·축소 안내, 오른쪽에 투명한 [› 잉팔잉사] 버튼 (글씨와 chevron 만 보임) */
 .fold-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 @media (min-width: 801px) { .fold-bar { display: none !important; } }       /* 데스크톱에서는 접은글 버튼이 상단 바(정렬 버튼 왼쪽)에 있어서 이 줄이 없다 → 표와 브랜드 목록의 위쪽이 나란히 맞는다 */
