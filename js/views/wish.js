@@ -395,7 +395,7 @@ function createListView(cfg) {
   }
 
   // ── 선택한 행 위에 뜨는 [회색] [굵게] 창 ──
-  // 선택한 행(범위면 맨 윗 행)의 칸 바로 위에 뜨고, 글씨를 쓰는 동안에도 선택은 그대로라 계속 떠 있다. 칸은 가리지 않는다
+  // 선택한 행(범위면 맨 윗 행)의 바로 위, 행의 가로 중앙에 뜨고, 글씨를 쓰는 동안에도 선택은 그대로라 계속 떠 있다. 칸은 가리지 않는다
   // (위쪽에 자리가 없으면 선택한 행 아래). 표가 스크롤되거나 행 높이가 바뀌면 따라 움직이고, 선택한 행이 화면 밖이면 숨긴다.
   function schedulePop() {
     if (popRaf) return;
@@ -419,8 +419,9 @@ function createListView(cfg) {
     const bar = document.querySelector('.topbar');
     const minTop = Math.max(wr.top - 8, bar ? bar.getBoundingClientRect().bottom + 4 : 0);   // 제목 줄 위로 조금 겹치는 건 괜찮지만, 상단 바 밑으로는 못 나감
     if (top < minTop) top = lr.bottom + 4;                                                // 위쪽에 자리가 없으면 선택한 행 아래
-    const td = first.cells[Math.min(selCol, first.cells.length - 1)];
-    let left = (td ? td.getBoundingClientRect().left : fr.left) + 6;
+    const vl = Math.max(fr.left, wr.left);                                                // 행 중앙 (표가 옆으로 잘려 보이면 보이는 부분의 중앙)
+    const vr = Math.min(fr.right, wr.right);
+    let left = (vl + vr) / 2 - pw / 2;
     left = Math.max(8, Math.min(left, document.documentElement.clientWidth - pw - 8));
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';

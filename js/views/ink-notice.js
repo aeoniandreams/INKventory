@@ -233,7 +233,7 @@
     const ph = exPop.offsetHeight;
     let top = rr.top - ph - 4;
     if (top < cr.top - 8) top = rr.bottom + 4;                                      // 위쪽에 자리가 없으면 선택한 행 아래
-    let left = tr.cells[0].getBoundingClientRect().left + 6;
+    let left = (Math.max(rr.left, cr.left) + Math.min(rr.right, cr.right)) / 2 - pw / 2;     // 행의 가로 중앙
     left = Math.max(8, Math.min(left, document.documentElement.clientWidth - pw - 8));
     exPop.style.left = left + 'px';
     exPop.style.top = top + 'px';
