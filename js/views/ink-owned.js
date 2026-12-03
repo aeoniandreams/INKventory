@@ -736,7 +736,7 @@
     foldTopBtn.hidden = !isAdminMode();
     foldTopBtn.title = '소분 가능·잉팔잉사·가격 열 보기';
     foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
-    foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span>';
+    foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">잉팔잉사</span>';
     foldTopBtn.addEventListener('click', () => setFold(!foldOpen));
     topbar.appendChild(foldTopBtn);
     sortTopBtn = document.createElement('button');
@@ -806,7 +806,7 @@
     const clampZ = (n) => Math.floor(Math.max(minZoom(), Math.min(ZOOM_MAX, n)) * 1000) / 1000;
     let z = startZoom();
     let follow = true;   // 아직 손가락으로 조절한 적이 없으면 시작 배율에 계속 맞춤 (돌려서 가로로 봐도, 일반 ↔ 관리자 배치가 바뀌어도)
-    const apply = (n) => { z = clampZ(n); container.style.setProperty('--tz', String(z)); if (hscrollSync) hscrollSync(); };
+    const apply = (n) => { z = clampZ(n); container.style.setProperty('--tz', String(z)); if (hscrollSync) hscrollSync(); if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.syncZoom(); };   // [기타] 표(잉팔잉사 화면)도 같은 배율로
     apply(z);
     zoomRefresh = () => apply(follow ? startZoom() : z);
 
@@ -1262,6 +1262,15 @@
     root.classList.toggle('fold-open', foldOpen);
     root.querySelectorAll('.fold-btn').forEach((b) => b.setAttribute('aria-expanded', String(foldOpen)));
     if (foldTopBtn) foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
+    // 펼치면 비고 열이 숨으므로, 접었을 때 무엇이 나오는지 알 수 있게 이름을 [비고]로 바꾼다 (화살표 방향은 CSS 가 바꿈)
+    const foldName = foldOpen ? '비고' : '잉팔잉사';
+    const foldTitle = foldOpen ? '비고 열 보기' : '소분 가능·잉팔잉사·가격 열 보기';
+    [...root.querySelectorAll('.fold-btn'), foldTopBtn].forEach((b) => {
+      if (!b) return;
+      const l = b.querySelector('.fold-lbl');
+      if (l) l.textContent = foldName;
+      b.title = foldTitle;
+    });
     const table = root.querySelector('table.grid');
     if (table) table.style.minWidth = adminW() + 'px';
     root.style.setProperty('--admin-w', adminW() + 'px');
@@ -2082,7 +2091,7 @@
         <ul class="menu" role="listbox" aria-label="본병/소분" hidden></ul>
         <ul class="menu filter-menu" role="listbox" aria-label="본병/소분 필터" hidden></ul>
         ${isTrade() ? '' : '<div class="menu color-menu" role="group" aria-label="발색 색 분류" hidden></div>'}
-        ${isTrade() ? '' : `<div class="fold-bar"><p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>잉팔잉사</span></button></div>`}
+        ${isTrade() ? '' : `<div class="fold-bar"><p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">잉팔잉사</span></button></div>`}
         <div class="table-wrap" tabindex="0" role="region" aria-label="보유 잉크 표">
           <table class="grid" style="min-width:${adminW()}px">
             <colgroup>${COLUMNS.map((c, i) => (i === LEVEL_COL ? `<col class="col-${c.key}">` : `<col class="col-${c.key}" style="width:${c.width}px">`)).join('')}</colgroup>

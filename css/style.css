@@ -224,7 +224,7 @@ button { font: inherit; color: inherit; }
   max-height: calc(100vh - var(--topbar-h) - 44px);
   max-height: calc(100dvh - var(--topbar-h) - 44px);
   background: var(--surface);
-  border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 5px; overflow: hidden;
 }
 .brand-panel__head {
   flex: none; min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
@@ -316,7 +316,7 @@ button { font: inherit; color: inherit; }
      표가 상자보다 넓을 때만(JS 가 .is-hscroll 을 붙임) 가로 스크롤 — 그때는 제목 줄이 붙지 못한다. */
   overflow: clip;
   background: var(--surface);
-  border: 1px solid var(--line); border-radius: 4px;
+  border: 1px solid var(--line); border-radius: 5px;
   /* 좌우 바깥 세로선은 표 상자의 테두리가 아니라 첫·마지막 칸의 테두리로 그린다(상자 테두리는 투명, 너비 계산은 그대로).
      상자 테두리는 제목 행의 바탕색 가림막(box-shadow)이 덮지 못해서, 스크롤하면 제목 행 위 틈으로 내용 행의 세로선이 비쳐 보였다. */
   border-left-color: transparent; border-right-color: transparent; background-clip: padding-box;
@@ -715,6 +715,7 @@ html[data-layout="normal"] .etc-area .wish-layout .table-area { padding-left: 0;
   .is-trade .ink-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .is-trade .etc-area, html[data-layout="admin"] .is-trade .etc-area { order: 2; width: auto; }
   .is-trade .ink-layout > .table-area { flex: none; }
+  html[data-layout] .etc-area .wish-layout .table-wrap { width: fit-content; }   /* 기타 표는 잉팔잉사 표와 같은 배율(wish.js followZoom)이라 화면보다 좁다: 표 너비만큼만 */
 }
 .is-trade .pearl-btn { display: none !important; }              /* 펄 표시도 보유 잉크에서만 고침 */
 .is-trade .ink-layout { max-width: none; }

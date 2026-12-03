@@ -893,10 +893,18 @@ function createListView(cfg) {
     let follow = !!natural;          // 손가락으로 조절하기 전에는 시작 배율에 계속 맞춤 (화면을 돌려도)
     zoom = natural ? fitZ() : ZOOM_MIN;     // 들어올 때마다 같은 배율로 시작 (이전에 조절한 값은 기억하지 않음). WISH 는 가장 작은 60% 글씨 크기에서 시작
     // 확대 전 표 너비: (WISH) 줄일 때는 표 상자 너비 ÷ 배율 로 늘려서 화면 너비를 계속 채운다 / (ARRIVALS) 늘 원래 너비
+    // cfg.followZoom (잉팔잉사 화면의 [기타] 표): 자기 배율을 정하지 않고, 같은 화면의 잉팔잉사 표가 정한 --tz(바깥 상자에서 물려받음)를 그대로 써서
+    // 글씨 크기가 잉팔잉사 표와 같고, 잉팔잉사 표를 확대·축소하면 같이 바뀐다. (두 손가락 조작도 잉팔잉사 표에서만)
+    const inherit = !!cfg.followZoom;
     const apply = (n) => {
-      zoom = clampZ(n);
       const on = active();
-      layout.style.setProperty('--tz', String(on ? zoom : 1));
+      if (inherit) {
+        const v = parseFloat(window.getComputedStyle(layout).getPropertyValue('--tz'));
+        zoom = on && v > 0 ? v : 1;
+      } else {
+        zoom = clampZ(n);
+        layout.style.setProperty('--tz', String(on ? zoom : 1));
+      }
       const wide = natural ? natural * zoom > availW() + 1 : zoom > 1;
       layout.classList.toggle('is-zoomed', on && wide);              // 표가 화면보다 넓어졌을 때만 표 상자에 가로 스크롤 (그때 제목 줄은 아래 updateHeadStick 으로 붙인다)
       if (on && natural) layout.style.setProperty('--wish-gw', natural + 'px');
@@ -908,6 +916,8 @@ function createListView(cfg) {
     zoomRefresh = () => apply(natural && follow ? fitZ() : zoom);
     apply(zoom);
     if (window.ResizeObserver) new ResizeObserver(() => { if (zoomRefresh) zoomRefresh(); }).observe(area);
+
+    if (inherit) return;     // 두 손가락 확대·축소는 잉팔잉사 표가 맡는다
 
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     let pinch = null;
@@ -1148,7 +1158,8 @@ function createListView(cfg) {
     } else { fresh = false; }
     applyEditable();
   };
-  return { mount, unmount, onMode };
+  const syncZoom = () => { if (zoomRefresh) zoomRefresh(); };   // [기타] 표: 잉팔잉사 표의 배율이 바뀌었을 때 (ink-owned.js 가 부름)
+  return { mount, unmount, onMode, syncZoom };
 }
 
   window.INKVENTORY_VIEWS = window.INKVENTORY_VIEWS || {};
@@ -1212,7 +1223,7 @@ function createListView(cfg) {
 
   // 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열). 따로 주소가 없고, 잉팔잉사 화면(ink-owned.js)이 자기 왼쪽 칸에 끼워 넣는다. 회색·굵게·정렬 없이 글자 입력, 행 추가·삭제, 끌어서 채우기만.
   const etc = createListView({
-    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, sharedDoc: true, flags: [], noSort: true, naturalWidth: 360,
+    route: 'ink-sale', ariaLabel: '기타 표', publicDoc: true, sharedDoc: true, flags: [], noSort: true, naturalWidth: 310, followZoom: true,
     tabs: [
       { id: 'ink', label: '기타', field: 'tradeEtc', empty: '', cols: [
         { k: 'text', label: '기타', w: 190, max: 300 },          // 너비(px 비율): 표 전체 310px = 기타 190 + 개수 56 + 가격 64 (css/style.css 의 .etc-area)
