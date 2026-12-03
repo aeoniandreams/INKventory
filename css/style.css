@@ -908,7 +908,6 @@ html[data-layout="normal"] .ink-layout {
 .exch-table .cell, .exch-table .cell-wrap::after { padding: 7px 8px; line-height: 17px; min-height: 30px; font-size: 12px; }
 .exch-table .cell:focus { background: #fff; box-shadow: inset 0 0 0 1px var(--accent); }
 .exch-table tr.is-bold .cell, .exch-table tr.is-bold .cell-wrap::after, .exch-table tr.is-bold .xc { font-weight: 700; }   /* 행 전체 굵게 (관리자: 행 메뉴 → 굵게) */
-.x-add { margin: 10px 0 2px; padding: 6px 12px; font-size: 13px; }
 
 /* ── WISH 화면 (wish.js): 전체 화면 표. 보유 잉크 표와 같은 .grid / .cell / .row-add 를 쓰고, 일반·관리자 배치나 폰 확대 규칙은 받지 않게 덮어쓴다 ── */
 .main--table.is-wish { --main-pl: var(--edge); padding-right: var(--edge); }

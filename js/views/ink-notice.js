@@ -94,6 +94,8 @@
     { k: 'note', label: '비고', w: 28, max: 300 },
   ];
   const EX_MAX_ROWS = 100;
+  const EX_BOLD_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg>';
+  const EX_ADD_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H7.2l-5.2 2L4 15.8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8v6"/><path d="M10 11h6"/></svg>';
   // 교환 표를 한 번도 저장한 적이 없으면(공개 문서에 exchangeRows 필드가 없으면) 처음 내용으로 보여 주는 목록: 구글 시트 '소분 판매' 탭 오른쪽의 교환 희망 표 (2026-12).
   // 관리자가 교환 표를 고쳐서 저장하면 그때부터는 저장된 목록이 쓰이고, 이 목록은 다시 나오지 않는다 (모두 지우고 저장해도 빈 목록이 그대로 유지됨).
   const EX_SEED = [
@@ -150,17 +152,18 @@
     return h + '</tr>';
   }
 
-  // 관리자: 표 아래의 "+ 행 추가" 버튼으로 행을 더한다 (일반 모드에는 버튼이 없다). 행 삭제 버튼(×)은 없고,
-  // 한 행의 칸을 모두 지우고 다른 곳으로 옮기면 그 행이 없어진다. (완전히 빈 행은 저장하지 않는다)
+  // 관리자: 칸을 누르면 그 행 위에 [굵게] [행 추가] 창이 뜬다 (일반 모드에는 없다). 행 삭제는 행을 우클릭(폰은 길게 누르기) → 행 삭제.
+  // 한 행의 칸을 모두 지우고 다른 곳으로 옮겨도 그 행이 없어진다. (완전히 빈 행은 저장하지 않는다)
   function renderExchange() {
     const box = dlg.querySelector('.notice-exch');
     const admin = !!ctx.editable;
+    if (admin && !ctx.exchange.length) ctx.exchange.push(BLANK());     // 목록이 비어도 칸을 눌러 쓸 수 있게 빈 행 하나 (빈 행은 저장하지 않는다)
     const shown = admin ? ctx.exchange : ctx.exchange.filter((r) => !isBlank(r));
     if (!admin && !shown.length) { box.innerHTML = '<div class="exch-empty">등록된 교환 목록이 없습니다.</div>'; return; }
     const total = EX_COLS.reduce((n, c) => n + c.w, 0);
     const pct = (w) => `${((w / total) * 100).toFixed(2)}%`;
-    box.innerHTML = `<table class="exch-table"><thead><tr>${EX_COLS.map((c) => `<th style="width:${pct(c.w)}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${shown.map((r, i) => exRowHtml(r, i, admin)).join('')}</tbody></table>`
-      + (admin ? '<button class="btn x-add" type="button">+ 행 추가</button>' : '');
+    box.innerHTML = `<table class="exch-table"><thead><tr>${EX_COLS.map((c) => `<th style="width:${pct(c.w)}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${shown.map((r, i) => exRowHtml(r, i, admin)).join('')}</tbody></table>`;
+    positionExPop();
   }
 
   // 맨 아래에 빈 행을 하나 더하고 첫 칸에 커서 (이미 맨 아래가 빈 행이면 거기로 커서만)
@@ -177,7 +180,7 @@
     if (f) f.focus();
   }
 
-  // 행 추가·삭제·굵게 (관리자): 행을 우클릭(폰은 길게 누르기)하면 뜨는 메뉴에서. 아래 "+ 행 추가" 버튼은 맨 아래에 더한다.
+  // 행 추가·삭제·굵게 (관리자)
   function insertExchangeRow(idx) {
     if (ctx.exchange.length >= EX_MAX_ROWS) return;
     ctx.exchange.splice(idx, 0, BLANK());
@@ -188,6 +191,7 @@
   function deleteExchangeRow(idx) {
     if (!ctx.exchange[idx]) return;
     ctx.exchange.splice(idx, 1);
+    exSel = -1;
     renderExchange();
     scheduleExchange();
   }
@@ -197,18 +201,69 @@
     r.bold = !r.bold;
     const tr = dlg.querySelector(`.notice-exch tr[data-i="${idx}"]`);
     if (tr) tr.classList.toggle('is-bold', r.bold);
+    syncExPop();
     scheduleExchange();
   }
+
+  // ── 선택한 행 위에 뜨는 [굵게] [행 추가] 창 (다른 표의 선택 창과 같은 모양) ──
+  // 칸을 누르면(포커스) 그 행이 선택된 것이고, 창은 그 행 바로 위에 뜬다 (위쪽에 자리가 없으면 아래). [행 추가]는 선택한 행 아래에 새 행을 더한다.
+  // 알림창(dialog)은 맨 위 층이라 창도 그 안에 둬야 보인다.
+  let exSel = -1;
+  let exPop = null;
+  function syncExPop() {
+    if (!exPop) return;
+    const b = exPop.querySelector('[data-act="bold"]');
+    b.setAttribute('aria-pressed', String(!!(ctx.exchange[exSel] && ctx.exchange[exSel].bold)));
+  }
+  function positionExPop() {
+    if (!exPop) return;
+    const ex = dlg.querySelector('.notice-exch');
+    const tr = ctx.editable && tab === 'exch' && dlg.open && exSel >= 0 ? ex.querySelector(`tbody tr[data-i="${exSel}"]`) : null;
+    if (!tr) { exPop.hidden = true; return; }
+    const cr = ex.getBoundingClientRect();
+    const headB = ex.querySelector('thead th').getBoundingClientRect().bottom;
+    const rr = tr.getBoundingClientRect();
+    if (rr.bottom <= headB || rr.top >= cr.bottom) { exPop.hidden = true; return; }     // 선택한 행이 화면 밖
+    syncExPop();
+    exPop.hidden = false;
+    const pw = exPop.offsetWidth;
+    const ph = exPop.offsetHeight;
+    let top = rr.top - ph - 4;
+    if (top < cr.top - 8) top = rr.bottom + 4;                                      // 위쪽에 자리가 없으면 선택한 행 아래
+    let left = tr.cells[0].getBoundingClientRect().left + 6;
+    left = Math.max(8, Math.min(left, document.documentElement.clientWidth - pw - 8));
+    exPop.style.left = left + 'px';
+    exPop.style.top = top + 'px';
+  }
+  function ensureExPop() {
+    if (exPop) return exPop;
+    exPop = document.createElement('div');
+    exPop.className = 'wish-pop';
+    exPop.setAttribute('role', 'toolbar');
+    exPop.setAttribute('aria-label', '선택한 행');
+    exPop.hidden = true;
+    exPop.innerHTML = `<button type="button" class="pop-btn" data-act="bold" aria-pressed="false" title="굵게 (다시 누르면 해제)" aria-label="굵게">${EX_BOLD_ICON}</button>`
+      + `<button type="button" class="pop-btn" data-act="add" title="선택한 행 아래에 행 추가" aria-label="선택한 행 아래에 행 추가">${EX_ADD_ICON}</button>`;
+    exPop.addEventListener('mousedown', (e) => e.preventDefault());        // 눌러도 칸의 커서가 그대로 있게
+    exPop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || exSel < 0) return;
+      if (b.dataset.act === 'bold') toggleExchangeBold(exSel);
+      else insertExchangeRow(exSel + 1);
+    });
+    dlg.appendChild(exPop);
+    return exPop;
+  }
+  function hideExPop() { exSel = -1; if (exPop) exPop.hidden = true; }
+
+  // 행 메뉴: 우클릭(폰은 길게 누르기) → 행 삭제
   let exMenu = null;
   let exMenuRow = -1;
   function closeExMenu() { if (exMenu) exMenu.hidden = true; exMenuRow = -1; }
-  function runExMenu(act) {
+  function runExMenu() {
     const i = exMenuRow;
     closeExMenu();
-    if (act === 'bold') toggleExchangeBold(i);
-    else if (act === 'above') insertExchangeRow(i);
-    else if (act === 'below') insertExchangeRow(i + 1);
-    else if (act === 'del') deleteExchangeRow(i);
+    deleteExchangeRow(i);
   }
   function ensureExMenu() {
     if (exMenu) return exMenu;
@@ -217,19 +272,12 @@
     exMenu.setAttribute('role', 'menu');
     exMenu.setAttribute('aria-label', '행');
     exMenu.hidden = true;
-    exMenu.innerHTML = '<li role="menuitem" tabindex="-1" data-act="bold">굵게</li>'
-      + '<li class="menu-sep" role="separator" aria-hidden="true"></li>'
-      + '<li role="menuitem" tabindex="-1" data-act="above">위에 행 추가</li><li role="menuitem" tabindex="-1" data-act="below">아래에 행 추가</li>'
-      + '<li class="menu-sep" role="separator" aria-hidden="true"></li><li role="menuitem" tabindex="-1" data-act="del" class="menu-danger">행 삭제</li>';
-    dlg.appendChild(exMenu);        // 알림창(dialog)은 맨 위 층이라 메뉴도 그 안에 둬야 보인다
-    exMenu.addEventListener('click', (e) => { const li = e.target.closest('[role="menuitem"]'); if (li) runExMenu(li.dataset.act); });
+    exMenu.innerHTML = '<li role="menuitem" tabindex="-1" data-act="del" class="menu-danger">행 삭제</li>';
+    dlg.appendChild(exMenu);
+    exMenu.addEventListener('click', (e) => { if (e.target.closest('[role="menuitem"]')) runExMenu(); });
     exMenu.addEventListener('keydown', (e) => {
-      const items = [...exMenu.querySelectorAll('[role="menuitem"]')];
-      const n = items.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown') { e.preventDefault(); items[(n + 1) % items.length].focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(n - 1 + items.length) % items.length].focus(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (n >= 0) runExMenu(items[n].dataset.act); }
-      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeExMenu(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runExMenu(); }
+      else if (e.key === 'Escape' || e.key === 'Tab' || e.key.startsWith('Arrow')) { e.preventDefault(); e.stopPropagation(); closeExMenu(); }
     });
     return exMenu;
   }
@@ -237,7 +285,6 @@
     if (!ctx.exchange[i]) return;
     const el = ensureExMenu();
     exMenuRow = i;
-    el.querySelector('[data-act="bold"]').textContent = ctx.exchange[i].bold ? '굵게 해제' : '굵게';
     el.hidden = false;
     el.style.left = Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8)) + 'px';
     el.style.top = Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8)) + 'px';
@@ -260,6 +307,7 @@
   function setTab(t) {
     tab = t;
     closeExMenu();
+    hideExPop();
     dlg.querySelectorAll('.notice-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     dlg.querySelector('.notice-body').hidden = t !== 'info';
     dlg.querySelector('.notice-exch').hidden = t !== 'exch';
@@ -303,7 +351,7 @@
     const editor = q('.notice-editor');
 
     q('[data-ok]').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { closeExMenu(); flushExchange(); if (ctx.onClose) ctx.onClose(); });
+    dlg.addEventListener('close', () => { closeExMenu(); hideExPop(); flushExchange(); if (ctx.onClose) ctx.onClose(); });
     q('.notice-tabs').addEventListener('click', (e) => { const b = e.target.closest('.notice-tab'); if (b) setTab(b.dataset.tab); });
     const ex = q('.notice-exch');
     // 교환 표 편집 (관리자): 입력 → 데이터에 반영 + 잠시 뒤 저장, 모두 지운 행은 삭제, Enter 는 아래 행의 같은 열로
@@ -325,7 +373,21 @@
       if (next) next.focus();
       else addExchangeRow(t.dataset.k);                                      // 맨 아래 행에서 Enter → 새 행의 같은 열
     });
-    ex.addEventListener('click', (e) => { if (e.target.closest('.x-add')) addExchangeRow(); });
+    // 칸을 누르면 그 행을 선택 (선택 창 표시), 포커스가 표 밖으로 나가면 선택 해제
+    ex.addEventListener('focusin', (e) => {
+      const t = e.target.closest('textarea[data-i]');
+      if (!t || !ctx.editable) return;
+      exSel = Number(t.dataset.i);
+      ensureExPop();
+      positionExPop();
+    });
+    ex.addEventListener('focusout', () => {
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && (ex.contains(a) || (exPop && exPop.contains(a)))) return;
+        hideExPop();
+      }, 0);
+    });
     // 행 메뉴: 우클릭, 폰은 길게 누르기 (관리자만)
     let longPress = null;
     const cancelLongPress = () => { if (longPress) { clearTimeout(longPress.timer); longPress = null; } };
@@ -350,9 +412,9 @@
     ex.addEventListener('pointermove', (e) => { if (longPress && Math.hypot(e.clientX - longPress.x, e.clientY - longPress.y) > 8) cancelLongPress(); });
     ex.addEventListener('pointerup', cancelLongPress);
     ex.addEventListener('pointercancel', cancelLongPress);
-    ex.addEventListener('scroll', () => { closeExMenu(); cancelLongPress(); }, { passive: true });
+    ex.addEventListener('scroll', () => { closeExMenu(); cancelLongPress(); positionExPop(); }, { passive: true });
     dlg.addEventListener('pointerdown', (e) => { if (exMenu && !exMenu.hidden && !exMenu.contains(e.target)) closeExMenu(); });
-    window.addEventListener('resize', closeExMenu);
+    window.addEventListener('resize', () => { closeExMenu(); positionExPop(); });
     // 모두 지운 행은 포커스가 다른 칸으로 옮겨 간 뒤에 없앤다
     ex.addEventListener('focusout', () => {
       setTimeout(() => {
@@ -360,6 +422,7 @@
         const active = document.activeElement;
         for (let i = ctx.exchange.length - 1; i >= 0; i--) {
           if (!isBlank(ctx.exchange[i])) continue;
+          if (ctx.exchange.length === 1) continue;                          // 하나뿐인 빈 행은 남겨 둔다 (눌러서 쓸 칸이 있어야 하므로)
           const tr = ex.querySelector(`tr[data-i="${i}"]`);
           if (tr && active && tr.contains(active)) continue;               // 아직 그 행에서 입력 중
           ctx.exchange.splice(i, 1);
