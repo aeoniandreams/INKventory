@@ -770,7 +770,9 @@ html[data-layout="normal"] .ink-layout {
   .grid tbody tr { scroll-margin-top: calc((var(--topbar-h) + var(--stick-n, 0) * 1px + 48px) / var(--tz, .46)); }
   .table-wrap { touch-action: pan-x pan-y; }                               /* 한 손가락 스크롤은 그대로, 두 손가락은 JS 가 처리 */
   html[data-layout="admin"] .grid { width: var(--admin-w, 1197px); min-width: 0 !important; }   /* 관리자 표는 열이 더 많음: 고정 너비를 배율로 줄이고 늘림 */
-  html[data-layout="normal"] .table-area { justify-content: center; }
+  /* 일반 모드의 .table-area 는 가로 flex 라서, 안내 문구(.fold-bar)가 표 왼쪽에 끼어 문구는 한 글자 폭으로 찌그러지고 표는 오른쪽으로 밀렸다 → 세로로 쌓고, 표는 가운데 */
+  html[data-layout="normal"] .table-area { flex-direction: column; align-items: center; justify-content: flex-start; }
+  html[data-layout="normal"] .table-area > .fold-bar { align-self: stretch; }
   html[data-layout="normal"] .ink-layout { max-width: none; }
 }
 
