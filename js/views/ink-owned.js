@@ -281,7 +281,8 @@
   // 문서 내용(순서 + 행 데이터)을 상태에 반영
   function applyDoc(d) {
     saleNotice = typeof d.saleNotice === 'string' ? d.saleNotice : null;
-    exchangeRows = window.INKNOTICE ? window.INKNOTICE.cleanExchange(d.exchangeRows) : [];
+    // 교환 표를 한 번도 저장한 적이 없으면(필드 자체가 없으면) 시트에서 옮겨 온 처음 목록을 보여 준다 (ink-notice.js EX_SEED). 저장하면 저장된 목록이 쓰인다.
+    exchangeRows = window.INKNOTICE ? (d.exchangeRows === undefined ? window.INKNOTICE.defaultExchange() : window.INKNOTICE.cleanExchange(d.exchangeRows)) : [];
     const rows = d.rows || {};
     let loaded = Array.isArray(d.order) ? [...new Set(d.order.filter((x) => typeof x === 'string' && x))] : [];
     if (!loaded.length) loaded = defaultOrder();
