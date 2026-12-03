@@ -369,11 +369,10 @@ button { font: inherit; color: inherit; }
   background: transparent; border: 0; border-radius: 0; outline: none;
   resize: none; overflow: hidden; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
 }
-/* 터치 기기(폰): 읽기만 하는 화면은 브랜드 패널과 같은 13px.
-   고칠 수 있는 관리자 모드에서만, 입력칸 글자가 16px 미만이면 iOS가 확대해 버리므로 16px */
+/* 터치 기기(폰): 표 글씨는 브랜드 패널과 같은 13px. 관리자 모드(입력칸)에서도 13px 그대로다.
+   (전에는 iOS 가 16px 미만 입력칸에서 화면을 확대하는 것을 막으려고 관리자 모드에서만 16px 였으나, 일반 ↔ 관리자 전환 때 글씨 크기가 바뀌어서 13px 로 통일 — 아이폰에서 칸을 누를 때 화면이 확대되면 되돌릴 것) */
 @media (pointer: coarse) {
   .grid { font-size: 13px; }
-  .is-editable .cell, .is-editable .cell-wrap::after { font-size: 16px; }
 }
 /* 본병/소분 칸 (클릭하면 드롭다운) */
 .grid td.c-text { position: relative; }
@@ -390,7 +389,7 @@ button { font: inherit; color: inherit; }
   --chip-bg: #e0e2e8; --chip-fg: var(--ink);
   flex: 1; min-width: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  height: 26px; padding: 0 12px; border-radius: 999px;
+  height: 28px; padding: 0 12px; border-radius: 999px;
   font-size: 13px; font-weight: 500; white-space: nowrap;
   background: var(--chip-bg); color: var(--chip-fg);
 }
