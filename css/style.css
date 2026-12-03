@@ -702,9 +702,10 @@ html[data-layout="normal"] .table-wrap { width: auto; max-width: 100%; }
 .is-trade .brand-panel { display: none; }
 /* 잉팔잉사 화면 왼쪽의 [기타] 표 (한 열, wish.js 의 표를 끼워 넣음). 폭 310px = 기타 190 + 개수 56 + 가격 64 (관리자 모드는 행 추가 아이콘 자리 21px 더).
    표 두 개가 함께 가운데에 놓이고, 기타 표에 내용이 없는 일반 모드에서는 칸 자체를 없앤다. */
-.etc-area { display: none; }
-.is-trade .etc-area { display: block; flex: none; width: 310px; order: -1; }   /* DOM 에서는 잉팔잉사 표 뒤에 있고(코드가 첫 표를 잉팔잉사 표로 찾으므로), 화면에서는 왼쪽 */
-html[data-layout="admin"] .is-trade .etc-area { width: 331px; }
+.side-col, .etc-area { display: none; }
+.is-trade .side-col { display: flex; flex-direction: column; gap: 16px; flex: none; width: 310px; order: -1; }   /* 왼쪽 칸: 위 [안내] 카드, 아래 [기타] 표. DOM 에서는 잉팔잉사 표 뒤에 있고(코드가 첫 표를 잉팔잉사 표로 찾으므로), 화면에서는 왼쪽 */
+.is-trade .etc-area { display: block; }
+html[data-layout="admin"] .is-trade .side-col { width: 331px; }
 html:not([data-mode="admin"]) .is-trade .etc-area:has(.exch-empty:not([hidden])) { display: none; }   /* 관리자 모드에서는 불러오는 중·오류일 때도 칸을 그대로 두어 안내 글이 보이게 */
 .etc-area .wish-layout { max-width: none; margin: 0; }
 html[data-layout] .etc-area .wish-layout .table-area { margin-left: 0; }
@@ -713,7 +714,9 @@ html[data-layout="normal"] .etc-area .wish-layout .table-area { padding-left: 0;
 .is-trade .ink-layout > .table-area { flex: 0 1 auto; }
 @media (max-width: 800px) {          /* 폰: 잉팔잉사 표 아래에 기타 표를 이어 붙임 */
   .is-trade .ink-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
-  .is-trade .etc-area, html[data-layout="admin"] .is-trade .etc-area { order: 2; width: auto; }
+  .is-trade .side-col, html[data-layout="admin"] .is-trade .side-col { display: contents; }   /* 폰: 칸을 풀어서 [안내] → 잉팔잉사 표 → [기타] 표 순서로 */
+  .is-trade .info-card { order: -1; }
+  .is-trade .etc-area { order: 2; }
   .is-trade .ink-layout > .table-area { flex: none; }
   .is-trade .etc-area { touch-action: pan-x pan-y; }   /* [기타] 표 둘레를 두 손가락으로 만져도 브라우저 화면 확대 대신 표 확대 (JS ink-owned.js) */
   html[data-layout] .etc-area .wish-layout .table-wrap { width: fit-content; }   /* 기타 표는 잉팔잉사 표와 같은 배율(wish.js followZoom)이라 화면보다 좁다: 표 너비만큼만 */
@@ -833,14 +836,7 @@ html[data-layout="normal"] .ink-layout {
 .notice-body .gray, .notice-editor .gray, .notice-editor font { color: #8892ab; }
 .notice-body s, .notice-editor s, .notice-editor strike { text-decoration: line-through; }
 .notice-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
-/* 연필(알림글 수정) 버튼: 확인 버튼과 같은 줄의 왼쪽 끝. 전에는 오른쪽 위에 떠 있어서 탭과 글을 왼쪽으로 치우치게 했다. */
 .notice-actions { align-items: center; }
-.notice-edit-btn {
-  flex: none; margin-right: auto; width: 34px; height: 34px;
-  display: grid; place-items: center; background: none; border: 0; border-radius: 8px; cursor: pointer; color: var(--muted);
-}
-.notice-edit-btn[hidden] { display: none; }
-.notice-edit-btn:hover { background: var(--accent-soft); color: var(--accent); }
 /* 수정창: 위쪽 고정 바 */
 .notice-edit { overflow-y: auto; }
 .notice-bar {
@@ -886,7 +882,7 @@ html[data-layout="normal"] .ink-layout {
 }
 
 /* 알림창 위쪽의 [안내] [교환] 두 박스 + 교환 표 */
-.notice-tabs { display: flex; gap: 8px; padding: 16px 16px 0; }
+.notice-tabs { display: flex; gap: 8px; padding: 16px 16px 0; }   /* (WISH 표 탭도 이 모양을 씀) */
 .notice-tab {
   flex: 1 1 0; padding: 10px 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
@@ -907,6 +903,42 @@ html[data-layout="normal"] .ink-layout {
 .exch-table .xc { padding: 7px 8px; min-height: 30px; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .exch-table .cell, .exch-table .cell-wrap::after { padding: 7px 8px; line-height: 17px; min-height: 30px; font-size: 12px; }
 .exch-table .cell:focus { background: #fff; box-shadow: inset 0 0 0 1px var(--accent); }
+/* 안내 글 속 교환 아이콘 (lucide refresh-cw, 글자 색을 따라감). 수정창의 연필 옆 바에서 넣는다. */
+.ex-icon {
+  display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.2em; margin: 0 .1em; background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 16H3v5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 16H3v5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 잉팔잉사 왼쪽 [안내] 카드 (표와 같은 모양: 제목 칸 + 내용). 관리자 모드에서만 제목 칸 오른쪽에 연필. 폰에서는 제목을 눌러 접고 펼침. */
+.info-card { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.info-card[hidden] { display: none; }
+html[data-layout="admin"] .is-trade .info-card { margin-left: 21px; }   /* 관리자 모드 [기타] 표의 행 추가 아이콘 자리(21px)만큼 안으로 — 표 왼쪽 선과 맞춤 */
+.info-card__head { display: flex; align-items: center; height: 40px; background: #dfe7f7; border-bottom: 1px solid var(--line); }
+.info-card.is-collapsed .info-card__head { border-bottom: 0; }
+.info-card__toggle {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px; background: none; border: 0;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); text-align: left; cursor: default;
+}
+.info-card__chev { display: none; flex: none; transition: transform .15s; }
+.info-card__edit {
+  flex: none; width: 30px; height: 30px; margin-right: 5px; display: grid; place-items: center; background: none; border: 0; border-radius: 7px;
+  color: var(--muted); cursor: pointer;
+}
+.info-card__edit[hidden] { display: none; }
+.info-card__edit:hover { background: rgba(255,255,255,.6); color: var(--accent); }
+.info-card__body { padding: 12px 14px 14px; font-size: 13px; line-height: 1.7; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.info-card__body > div { min-height: 1.7em; }
+.info-card__body > div.bullet { padding-left: 1.05em; text-indent: -1.05em; margin-top: 2px; }
+.info-card__body .gray { color: #8892ab; }
+.info-card__body s { text-decoration: line-through; }
+@media (max-width: 800px) {
+  .info-card__toggle { cursor: pointer; }
+  .info-card__chev { display: block; }
+  .info-card:not(.is-collapsed) .info-card__chev { transform: rotate(180deg); }
+  .info-card.is-collapsed .info-card__body { display: none; }
+  .info-card__body { font-size: 12px; line-height: 1.65; }
+}
 .exch-table tr.is-bold .cell, .exch-table tr.is-bold .cell-wrap::after, .exch-table tr.is-bold .xc { font-weight: 700; }   /* 행 전체 굵게 (관리자: 행 메뉴 → 굵게) */
 
 /* ── WISH 화면 (wish.js): 전체 화면 표. 보유 잉크 표와 같은 .grid / .cell / .row-add 를 쓰고, 일반·관리자 배치나 폰 확대 규칙은 받지 않게 덮어쓴다 ── */

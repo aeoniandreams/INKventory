@@ -404,7 +404,7 @@
       emitStats();
       if (root) {
         if (changed) rebuildRows();       // 처음이거나 보관본과 달라졌을 때만 다시 그림
-        applyEditable();
+        applyEditable();                  // (안내 카드도 여기서 다시 그림)
       }
     } catch (err) {
       loadState = 'error';
@@ -687,7 +687,7 @@
   }
 
   let exportTopBtn = null;   // 잉팔잉사 상단 바의 이미지 저장 버튼
-  let helpTopBtn = null;     // 잉팔잉사 상단 바의 안내(알림창 다시 보기) 버튼
+  let helpTopBtn = null;     // 잉팔잉사 상단 바의 교환(교환 목록 창) 버튼
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
 
@@ -710,14 +710,14 @@
     teardownBrandDrawer();
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
-    if (isTrade()) {                       // 잉팔잉사에는 브랜드 목록이 없다. 상단 바 오른쪽에 안내(?) 버튼, 관리자 모드에서는 그 오른쪽에 이미지 저장 버튼
+    if (isTrade()) {                       // 잉팔잉사에는 브랜드 목록이 없다. 상단 바 오른쪽에 교환(⟳) 버튼, 관리자 모드에서는 그 오른쪽에 이미지 저장 버튼
       helpTopBtn = document.createElement('button');
       helpTopBtn.className = 'icon-btn';
       helpTopBtn.type = 'button';
-      helpTopBtn.title = '안내 다시 보기';
-      helpTopBtn.setAttribute('aria-label', '안내 다시 보기');
-      helpTopBtn.innerHTML = HELP_ICON;
-      helpTopBtn.addEventListener('click', showNoticeNow);
+      helpTopBtn.title = '교환 목록 보기';
+      helpTopBtn.setAttribute('aria-label', '교환 목록 보기');
+      helpTopBtn.innerHTML = EXCH_ICON;
+      helpTopBtn.addEventListener('click', showExchangeNow);
       topbar.appendChild(helpTopBtn);
       exportTopBtn = document.createElement('button');
       exportTopBtn.className = 'icon-btn';
@@ -892,28 +892,73 @@
     });
   }
 
-  // ── 잉팔잉사 처음 접속 알림창 (ink-notice.js) ──
-  // 이 탭(브라우저 세션)에서 처음 들어왔을 때 한 번 보여 준다. 내용은 공개 문서의 saleNotice, 없으면 기본 글.
-  // 관리자 모드에서만 연필 버튼으로 고칠 수 있고, 저장하면 모두에게 바뀐 글이 보인다. 내용을 모두 지우고 저장하면 알림창은 뜨지 않는다.
+  // ── 잉팔잉사 안내 (ink-notice.js) ──
+  // · 화면의 [안내] 카드: 데스크톱은 [기타] 표 위, 폰은 맨 위(접고 펼 수 있고 처음엔 접힘). 내용은 공개 문서의 saleNotice, 없으면 기본 글.
+  // · 이 탭(브라우저 세션)에서 처음 들어왔을 때는 안내 글만 담은 알림창이 한 번 자동으로 뜬다.
+  // · 상단 바 교환(⟳) 버튼 = 교환 표 창.
+  // · 관리자 모드에서만 안내 카드 제목 칸 오른쪽의 연필 버튼으로 수정창을 열어 고칠 수 있고, 저장하면 모두에게 바뀐 글이 보인다. 내용을 모두 지우고 저장하면 일반 모드에서는 카드와 자동 알림창이 없어진다.
   const NOTICE_SEEN = 'inkventory.saleNotice.seen';
   const noticeHtml = () => (saleNotice === null ? window.INKNOTICE.defaultHtml() : saleNotice);
   const noticeEditable = () => isAdminMode() && loadState === 'ready';
 
-  // Lucide "circle-question-mark" (안내 다시 보기 버튼)
-  const HELP_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
+  // Lucide "refresh-cw" (상단 바 교환 버튼)
+  const EXCH_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
+  // Lucide "pencil" (안내 수정 버튼)
+  const PENCIL_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
   const noticeNonEmpty = () => !!(window.INKNOTICE && window.INKNOTICE.sanitize(noticeHtml()));
 
+  // 안내 카드 (화면). infoOpen = 폰에서 펼친 상태 (화면에 들어올 때마다 접힌 채로 시작)
+  let infoOpen = false;
+  const infoCard = () => (root ? root.querySelector('.info-card') : null);
+
+  function renderInfoCard() {
+    const card = infoCard();
+    if (!card || !window.INKNOTICE) return;
+    const body = card.querySelector('.info-card__body');
+    if (loadState === 'ready') {
+      window.INKNOTICE.render(body, noticeHtml(), noticeEditable() ? '안내가 비어 있습니다. 제목 오른쪽 연필 버튼으로 새로 적어 주세요.' : '');
+    } else {
+      body.innerHTML = `<div class="gray">${loadState === 'error' ? '안내를 불러오지 못했습니다.' : '불러오는 중…'}</div>`;
+    }
+    syncInfoCard();
+  }
+
+  // 연필(관리자 모드에서만)·접힘 상태·일반 모드에서 비었을 때 카드 숨김
+  function syncInfoCard() {
+    const card = infoCard();
+    if (!card) return;
+    card.hidden = loadState === 'ready' && !noticeEditable() && !noticeNonEmpty();
+    card.querySelector('.info-card__edit').hidden = !noticeEditable();
+    card.classList.toggle('is-collapsed', !infoOpen);
+    card.querySelector('.info-card__toggle').setAttribute('aria-expanded', String(infoOpen));
+  }
+
+  function editNotice() {
+    if (!noticeEditable() || !window.INKNOTICE) return;
+    window.INKNOTICE.edit({
+      html: noticeNonEmpty() ? noticeHtml() : '',
+      onSave: (h) => { queueNotice(h); renderInfoCard(); },
+    });
+  }
+
+  // 처음 접속 알림창 (안내 글만)
   function showNoticeNow() {
     if (!isTrade() || !window.INKNOTICE) return;
-    // 물음표 버튼은 알림글이 비어 있어도 늘 보인다(관리자가 새로 적을 수 있게). 비어 있으면 관리자에게는 적으라는 안내, 방문자에게는 "없음" 문구
     window.INKNOTICE.open({
+      mode: 'info',
       html: noticeHtml(),
+      onClose: () => { try { sessionStorage.setItem(NOTICE_SEEN, '1'); } catch (err) { /* 무시 */ } },
+    });
+  }
+
+  // 상단 바 교환 버튼: 교환 표 창
+  function showExchangeNow() {
+    if (!isTrade() || !window.INKNOTICE) return;
+    window.INKNOTICE.open({
+      mode: 'exch',
       editable: noticeEditable(),
-      emptyMessage: noticeEditable() ? '알림글이 비어 있습니다. 오른쪽 위 연필 버튼으로 새로 적어 주세요.' : '등록된 안내가 없습니다.',
       exchange: exchangeRows,
       onExchange: (rows) => queueExchange(rows),
-      onSave: (h) => { queueNotice(h); },
-      onClose: () => { try { sessionStorage.setItem(NOTICE_SEEN, '1'); } catch (err) { /* 무시 */ } },
     });
   }
 
@@ -921,7 +966,7 @@
     if (!isTrade() || !window.INKNOTICE) return;
     for (let t = 0; t < 30 && loadState !== 'ready' && loadState !== 'error'; t++) await new Promise((r) => setTimeout(r, 100));   // 저장된 글이 도착할 때까지 잠깐(최대 3초) 기다림
     if (!root || !isTrade()) return;                                   // 그 사이 다른 화면으로 옮겼으면 그만
-    if (!noticeNonEmpty()) return;                                      // 알림글이 비어 있으면 처음 접속 때는 띄우지 않음 (물음표 버튼은 늘 보임)
+    if (!noticeNonEmpty()) return;                                      // 안내 글이 비어 있으면 처음 접속 때는 띄우지 않음
     try { if (sessionStorage.getItem(NOTICE_SEEN)) return; } catch (err) { /* 저장소를 못 써도 한 번은 보여 줌 */ }
     showNoticeNow();
   }
@@ -1245,7 +1290,7 @@
     if (sortTopBtn) sortTopBtn.hidden = !edit;          // 정렬은 관리자 모드에서만 (상단 바)
     if (foldTopBtn) foldTopBtn.hidden = !isAdminMode();   // 접은글 버튼도 관리자 모드에서만
     if (exportTopBtn) exportTopBtn.hidden = !edit;
-    if (isTrade() && window.INKNOTICE) window.INKNOTICE.setEditable(noticeEditable());   // 알림글 수정(연필)은 관리자 모드에서만     // 이미지 저장은 관리자 모드의 잉팔잉사에서만 (상단 바 오른쪽 버튼)
+    if (isTrade() && window.INKNOTICE) { window.INKNOTICE.setEditable(noticeEditable()); renderInfoCard(); }   // 교환 표 편집·안내 수정(연필)은 관리자 모드에서만
     if (zoomRefresh) zoomRefresh();                      // 배치가 바뀌면 확대·축소 범위도 다시 계산
     if (barFit) barFit();                                // 잔량 막대 길이도 다시 맞춤
     if (!edit) { closeMenu(false); clearSelection(); }
@@ -2122,7 +2167,16 @@
           <button class="fill-handle" type="button" tabindex="-1" aria-label="위·아래로 끌어서 채우기" hidden></button>
         </div>
       </div>
-      ${isTrade() ? '<aside class="etc-area" aria-label="기타 표"></aside>' : ''}
+      ${isTrade() ? `<div class="side-col">
+        <section class="info-card is-collapsed" aria-label="안내">
+          <div class="info-card__head">
+            <button class="info-card__toggle" type="button" aria-expanded="false"><span class="info-card__title">안내</span><svg class="info-card__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button class="info-card__edit" type="button" title="안내 수정" aria-label="안내 수정" hidden>${PENCIL_ICON}</button>
+          </div>
+          <div class="info-card__body"></div>
+        </section>
+        <aside class="etc-area" aria-label="기타 표"></aside>
+      </div>` : ''}
       </div>`;
 
     const tbody = container.querySelector('tbody');
@@ -2136,6 +2190,13 @@
     renderBrands();
     setupZoom(container);
     setupBrandDrawer();
+    infoOpen = false;
+    const infoEl = container.querySelector('.info-card');
+    if (infoEl) {
+      infoEl.querySelector('.info-card__toggle').addEventListener('click', () => { infoOpen = !infoOpen; syncInfoCard(); });
+      infoEl.querySelector('.info-card__edit').addEventListener('click', editNotice);
+      renderInfoCard();
+    }
     maybeShowNotice();
     container.querySelector('.brand-list').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-id]');

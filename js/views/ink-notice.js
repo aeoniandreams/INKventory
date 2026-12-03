@@ -1,14 +1,16 @@
-// 잉팔잉사 처음 접속 알림창. 위쪽의 [안내] [교환] 두 박스로 내용을 바꿔 본다: 안내 = 알림글, 교환 = 교환 희망 잉크 표(브랜드·잉크명·비고 세 열의 작은 표, 관리자는 그 자리에서 고침). ink-owned.js 가 INKNOTICE.open({ html, editable, onSave }) 로 연다.
-//   · 화면 가운데 알림창, 바깥은 어둡게(딤). 오른쪽 아래 "확인"을 눌러야 닫힌다.
-//   · 관리자 모드에서만 왼쪽 아래(확인 버튼과 같은 줄) 연필 버튼이 보이고, 누르면 수정창: 위쪽에 고정된 바(회색 글씨 / 굵게 / 취소선) + 글 입력칸.
-//   · 내용은 안전한 HTML 조각으로만 저장한다: <div> 한 줄씩, 그 안에 <b> <s> <span class="gray"> 만 허용 (sanitize). 보여 줄 때도 한 번 더 거른다.
+// 잉팔잉사 알림창과 안내 수정창. ink-owned.js 가 쓴다.
+//   · INKNOTICE.open({ mode:'info', html }) = 처음 접속 때 자동으로 뜨는 안내창 (안내 글만). 오른쪽 아래 "확인"을 눌러야 닫힌다.
+//   · INKNOTICE.open({ mode:'exch', exchange, editable, onExchange }) = 상단 바의 교환 창 (교환 희망 잉크 표만: 브랜드·잉크명·비고 세 열, 관리자는 그 자리에서 고침).
+//   · INKNOTICE.edit({ html, onSave }) = 관리자 전용 안내 수정창 (연필 버튼은 화면의 안내 카드 제목 칸에 있음): 위쪽 바(회색 글씨 / 굵게 / 취소선 / 교환 아이콘) + 글 입력칸.
+//   · INKNOTICE.render(el, html, emptyMessage) = 안내 글을 el 에 그린다 (화면의 안내 카드와 안내창이 같이 씀).
+//   · 안내 내용은 안전한 HTML 조각으로만 저장한다: <div> 한 줄씩, 그 안에 <b> <s> <span class="gray"> <i class="ex-icon"> 만 허용 (sanitize). 보여 줄 때도 한 번 더 거른다.
 (() => {
   'use strict';
 
   const GRAY = '#8892ab';
-  const PENCIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
   const ICON_BOLD = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg>';
   const ICON_STRIKE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></svg>';
+  const ICON_EXCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
   const ICON_GRAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/></svg>';
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +35,7 @@
     const walk = (node, fmt) => {
       node.childNodes.forEach((ch) => {
         if (ch.nodeType === 3) {
-          const t = ch.nodeValue.replace(/ /g, ' ');
+          const t = ch.nodeValue.replace(/\u200b/g, '').replace(/ /g, ' ');
           t.split('\n').forEach((part, i) => {
             if (i > 0) nl();
             if (!part) return;
@@ -46,6 +48,7 @@
         } else if (ch.nodeType === 1) {
           const tag = ch.tagName;
           if (tag === 'BR') { nl(); return; }
+          if (tag === 'I' && ch.classList.contains('ex-icon')) { buf += '<i class="ex-icon"></i>'; return; }   // 교환 아이콘 (CSS 가 그림)
           const next = { ...fmt };
           if (tag === 'B' || tag === 'STRONG') next.b = true;
           else if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') next.s = true;
@@ -129,9 +132,9 @@
   }
 
   let dlg = null;
-  let tab = 'info';
+  let tab = 'info';     // 알림창이 보여 주는 내용: 'info' (안내 글) | 'exch' (교환 표)
   let exTimer = null;
-  let ctx = { html: '', editable: false, emptyMessage: '', exchange: [], onSave: null, onExchange: null, onClose: null };
+  let ctx = { html: '', editable: false, emptyMessage: '', exchange: [], onExchange: null, onClose: null };
 
   function render(el, html, emptyMessage) {
     const clean = sanitize(html);
@@ -300,20 +303,15 @@
     if (ctx.onExchange) ctx.onExchange(cleanExchange(ctx.exchange).filter((r) => EX_COLS.some((c) => String(r[c.k]).trim())));
   }
 
-  function updatePencil() {
-    if (dlg) dlg.querySelector('.notice-edit-btn').hidden = !(ctx.editable && tab === 'info');
-  }
-
   function setTab(t) {
     tab = t;
     closeExMenu();
     hideExPop();
-    dlg.querySelectorAll('.notice-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    dlg.setAttribute('aria-label', t === 'exch' ? '교환' : '잉팔잉사 안내');
     dlg.querySelector('.notice-body').hidden = t !== 'info';
     dlg.querySelector('.notice-exch').hidden = t !== 'exch';
     dlg.classList.toggle('is-exch', t === 'exch');
     if (t === 'exch') renderExchange();
-    updatePencil();
   }
 
   function ensure() {
@@ -323,36 +321,17 @@
     dlg.setAttribute('aria-label', '잉팔잉사 안내');
     dlg.innerHTML = `
       <div class="notice-view">
-        <div class="notice-tabs" role="tablist" aria-label="안내 / 교환">
-          <button class="notice-tab" type="button" role="tab" data-tab="info" aria-selected="true">안내</button>
-          <button class="notice-tab" type="button" role="tab" data-tab="exch" aria-selected="false">교환</button>
-        </div>
-        <div class="notice-body" role="tabpanel"></div>
-        <div class="notice-exch" role="tabpanel" hidden></div>
+        <div class="notice-body"></div>
+        <div class="notice-exch" hidden></div>
         <div class="notice-actions">
-          <button class="notice-edit-btn" type="button" title="알림글 수정" aria-label="알림글 수정" hidden>${PENCIL}</button>
           <button class="btn btn--primary" type="button" data-ok>확인</button>
-        </div>
-      </div>
-      <div class="notice-edit" hidden>
-        <div class="notice-bar" role="toolbar" aria-label="글자 서식">
-          <button type="button" class="notice-tool" data-cmd="gray" title="회색 글씨" aria-label="회색 글씨" style="color:${GRAY}">${ICON_GRAY}</button>
-          <button type="button" class="notice-tool" data-cmd="bold" title="굵게" aria-label="굵게">${ICON_BOLD}</button>
-          <button type="button" class="notice-tool" data-cmd="strikeThrough" title="취소선" aria-label="취소선">${ICON_STRIKE}</button>
-        </div>
-        <div class="notice-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="알림글 내용" spellcheck="false"></div>
-        <div class="notice-actions">
-          <button class="btn" type="button" data-cancel>취소</button>
-          <button class="btn btn--primary" type="button" data-save>저장</button>
         </div>
       </div>`;
     document.body.appendChild(dlg);
     const q = (s) => dlg.querySelector(s);
-    const editor = q('.notice-editor');
 
     q('[data-ok]').addEventListener('click', () => dlg.close());
     dlg.addEventListener('close', () => { closeExMenu(); hideExPop(); flushExchange(); if (ctx.onClose) ctx.onClose(); });
-    q('.notice-tabs').addEventListener('click', (e) => { const b = e.target.closest('.notice-tab'); if (b) setTab(b.dataset.tab); });
     const ex = q('.notice-exch');
     // 교환 표 편집 (관리자): 입력 → 데이터에 반영 + 잠시 뒤 저장, 모두 지운 행은 삭제, Enter 는 아래 행의 같은 열로
     ex.addEventListener('input', (e) => {
@@ -432,27 +411,76 @@
         }
       }, 0);
     });
-    q('.notice-edit-btn').addEventListener('click', () => {
-      editor.innerHTML = sanitize(ctx.html);
-      q('.notice-view').hidden = true;
-      q('.notice-edit').hidden = false;
-      editor.focus();
-    });
-    const back = () => { q('.notice-edit').hidden = true; q('.notice-view').hidden = false; };
-    q('[data-cancel]').addEventListener('click', back);
+    return dlg;
+  }
+
+  // ── 안내 수정창 (관리자): 알림창과는 따로 뜨는 창. 위쪽 바(회색 글씨 / 굵게 / 취소선 / 교환 아이콘) + 글 입력칸 ──
+  let edlg = null;
+  let editCtx = { html: '', onSave: null };
+
+  function ensureEdit() {
+    if (edlg) return edlg;
+    edlg = document.createElement('dialog');
+    edlg.className = 'dialog notice-dialog notice-edit-dialog';
+    edlg.setAttribute('aria-label', '안내 수정');
+    edlg.innerHTML = `
+      <div class="notice-edit">
+        <div class="notice-bar" role="toolbar" aria-label="글자 서식">
+          <button type="button" class="notice-tool" data-cmd="gray" title="회색 글씨" aria-label="회색 글씨" style="color:${GRAY}">${ICON_GRAY}</button>
+          <button type="button" class="notice-tool" data-cmd="bold" title="굵게" aria-label="굵게">${ICON_BOLD}</button>
+          <button type="button" class="notice-tool" data-cmd="strikeThrough" title="취소선" aria-label="취소선">${ICON_STRIKE}</button>
+          <button type="button" class="notice-tool" data-cmd="exch" title="교환 아이콘 넣기" aria-label="교환 아이콘 넣기">${ICON_EXCH}</button>
+        </div>
+        <div class="notice-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="안내 내용" spellcheck="false"></div>
+        <div class="notice-actions">
+          <button class="btn" type="button" data-cancel>취소</button>
+          <button class="btn btn--primary" type="button" data-save>저장</button>
+        </div>
+      </div>`;
+    document.body.appendChild(edlg);
+    const q = (s) => edlg.querySelector(s);
+    const editor = q('.notice-editor');
+
+    q('[data-cancel]').addEventListener('click', () => edlg.close());
     q('[data-save]').addEventListener('click', () => {
       const html = sanitize(editor.innerHTML);
-      ctx.html = html;
-      if (ctx.onSave) ctx.onSave(html);
-      render(q('.notice-body'), html, ctx.emptyMessage);
-      back();
+      edlg.close();
+      if (editCtx.onSave) editCtx.onSave(html);
     });
 
     // 서식 버튼 (글자를 골라 둔 상태에서 누름). 버튼을 눌러도 글자 선택이 풀리지 않게 mousedown 을 막는다.
+    const caretInEditor = () => {
+      const sel = window.getSelection();
+      return sel.rangeCount && editor.contains(sel.anchorNode);
+    };
     const exec = (cmd) => {
       editor.focus();
       try { document.execCommand('styleWithCSS', false, false); } catch (err) { /* 무시 */ }
-      if (cmd === 'gray') document.execCommand('foreColor', false, selectionIsGray() ? '#1f2430' : GRAY);
+      if (cmd === 'exch') {
+        if (!caretInEditor()) {                                              // 커서가 없으면 맨 끝에
+          const r = document.createRange();
+          r.selectNodeContents(editor);
+          r.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+        // 브라우저의 insertHTML 은 class 를 지우고 뒤에 치는 글자를 아이콘 안에 넣어 버리므로 직접 끼워 넣는다. 아이콘 뒤에 보이지 않는 글자(\u200b)를 두어 커서가 아이콘 밖에 놓이게 하고, 저장할 때 sanitize 가 지운다.
+        const rg = window.getSelection().getRangeAt(0);
+        rg.deleteContents();
+        const ic = document.createElement('i');
+        ic.className = 'ex-icon';
+        ic.contentEditable = 'false';
+        const tail = document.createTextNode('\u200b');
+        rg.insertNode(tail);
+        rg.insertNode(ic);
+        const nr = document.createRange();
+        nr.setStart(tail, 1);
+        nr.collapse(true);
+        const sl = window.getSelection();
+        sl.removeAllRanges();
+        sl.addRange(nr);
+      } else if (cmd === 'gray') document.execCommand('foreColor', false, selectionIsGray() ? '#1f2430' : GRAY);
       else document.execCommand(cmd, false, null);
       sync();
     };
@@ -480,30 +508,42 @@
       q('[data-cmd="strikeThrough"]').setAttribute('aria-pressed', String(on('strikeThrough')));
       q('[data-cmd="gray"]').setAttribute('aria-pressed', String(selectionIsGray()));
     }
-    document.addEventListener('selectionchange', () => { if (dlg.open && !q('.notice-edit').hidden) sync(); });
-    return dlg;
+    document.addEventListener('selectionchange', () => { if (edlg.open) sync(); });
+    return edlg;
   }
 
   window.INKNOTICE = {
     sanitize,
+    render,
     cleanExchange,
     defaultExchange: () => cleanExchange(EX_SEED),
     defaultHtml: () => linesToHtml(DEFAULT_LINES),
+    // 알림창. c.mode: 'info' = 안내 글만 (처음 접속 때 자동), 'exch' = 교환 표만 (상단 바 교환 버튼)
     open(c) {
-      ctx = Object.assign({ html: '', editable: false, emptyMessage: '', exchange: [], onSave: null, onExchange: null, onClose: null }, c);
+      ctx = Object.assign({ mode: 'info', html: '', editable: false, emptyMessage: '', exchange: [], onExchange: null, onClose: null }, c);
       ctx.exchange = cleanExchange(ctx.exchange);
       const d = ensure();
-      d.querySelector('.notice-edit').hidden = true;
-      d.querySelector('.notice-view').hidden = false;
       render(d.querySelector('.notice-body'), ctx.html, ctx.emptyMessage);
-      setTab('info');
+      setTab(ctx.mode === 'exch' ? 'exch' : 'info');
       if (!d.open) d.showModal();
       d.querySelector('[data-ok]').focus();
     },
+    // 안내 수정창 (관리자)
+    edit(c) {
+      editCtx = Object.assign({ html: '', onSave: null }, c);
+      const d = ensureEdit();
+      const editor = d.querySelector('.notice-editor');
+      editor.innerHTML = sanitize(editCtx.html).replace(/<i class="ex-icon"><\/i>/g, '<i class="ex-icon" contenteditable="false"></i>');
+      if (!d.open) d.showModal();
+      editor.focus();
+    },
     setEditable(v) {
       if (ctx) ctx.editable = !!v;
-      if (dlg) { updatePencil(); if (tab === 'exch') renderExchange(); }
+      if (dlg && tab === 'exch') renderExchange();
     },
-    close() { if (dlg && dlg.open) dlg.close(); },
+    close() {
+      if (dlg && dlg.open) dlg.close();
+      if (edlg && edlg.open) edlg.close();
+    },
   };
 })();
