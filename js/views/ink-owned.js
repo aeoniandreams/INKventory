@@ -1639,12 +1639,15 @@
   function closeColorMenu(focusBtn) {
     if (!cMenuEl || cMenuEl.hidden) return;
     const wasFilter = colorMode === 'filter';
+    const doneId = colorMode === 'classify' ? colorTarget : '';
     cMenuEl.hidden = true;
     colorMode = '';
     colorTarget = '';
     colorAnchor = null;
     const b = colorBtn();
     if (b) { b.setAttribute('aria-expanded', 'false'); if (focusBtn && wasFilter) b.focus(); }
+    // 색을 분류하는 동안(복수 선택)에는 행이 필터에 안 맞게 돼도 그대로 두고, 창을 닫은 뒤에 표에서 뺀다
+    if (doneId) reflectFilters(doneId);
   }
 
   function updateColorUi() {
@@ -1678,15 +1681,13 @@
     const cur = new Set(colorsOf(colorTarget));
     if (cur.has(k)) cur.delete(k); else cur.add(k);
     queueSave(colorTarget, 'colors', COLOR_KEYS.filter((x) => cur.has(x)));   // 항상 같은 순서로 저장
-    if (reflectFilters(colorTarget)) return;   // 필터에 더 이상 맞지 않으면 행이 사라지고 창도 닫힘
-    renderColorMenu(k);
+    renderColorMenu(k);   // 필터에 안 맞게 된 행은 창을 닫을 때 빠진다 (closeColorMenu)
   }
 
   function clearColors() {
     if (colorMode === 'filter') { setColorFilter(''); return; }
     if (colorMode !== 'classify' || !canEdit()) return;
     queueSave(colorTarget, 'colors', []);
-    if (reflectFilters(colorTarget)) return;
     renderColorMenu();
   }
 
