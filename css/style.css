@@ -349,22 +349,22 @@ button { font: inherit; color: inherit; }
   background: #dfe7f7;
   font-size: 13px; font-weight: 700; color: var(--muted);
 }
-.grid td { height: 40px; }
+.grid td { height: 38px; }   /* 내용 행 높이 (시험: 전에는 40px. 제목 행은 40px 그대로) */
 .grid tbody tr { scroll-margin-top: calc(var(--topbar-h) + var(--stick-n, 0) * 1px + 48px); scroll-margin-bottom: 16px; }   /* 키보드로 옮길 때 고정된 제목 줄에 가려지지 않게 */
 .grid td.c-text { padding: 0; }
 
 /* 글자 입력 칸: 평소엔 일반 글자처럼 보이고, 관리자 모드에서 누르면 입력 가능 */
 /* 칸은 textarea. 칸 너비보다 긴 글자는 단어 단위로 자동 줄바꿈(한글은 띄어쓰기 기준, 한 단어가 칸보다 길면 그때만 글자 중간에서 끊음).
    행 높이는 글자 수에 맞게 늘어난다: 바깥 상자(.cell-wrap)의 ::after 가 같은 글자를 보이지 않게 같은 폭으로 그려서 높이를 정하고,
-   textarea 는 그 위에 겹쳐 같은 높이로 늘어난다 (JS 의 fitCell 이 data-v 에 글자를 적어 줌). 한 줄이면 높이 40px. */
+   textarea 는 그 위에 겹쳐 같은 높이로 늘어난다 (JS 의 fitCell 이 data-v 에 글자를 적어 줌). 한 줄이면 높이 38px. */
 .cell-wrap { display: grid; }
 .cell-wrap::after {
   content: attr(data-v) ' '; grid-area: 1 / 1; visibility: hidden; pointer-events: none;
-  min-height: 40px; padding: 10px 12px; font: inherit; line-height: 20px;
+  min-height: 38px; padding: 9px 12px; font: inherit; line-height: 20px;
   white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
 }
 .cell {
-  grid-area: 1 / 1; display: block; width: 100%; margin: 0; padding: 10px 12px;
+  grid-area: 1 / 1; display: block; width: 100%; margin: 0; padding: 9px 12px;
   font: inherit; line-height: 20px; color: var(--ink);
   background: transparent; border: 0; border-radius: 0; outline: none;
   resize: none; overflow: hidden; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
@@ -378,7 +378,7 @@ button { font: inherit; color: inherit; }
 /* 본병/소분 칸 (클릭하면 드롭다운) */
 .grid td.c-text { position: relative; }
 .pick {
-  display: flex; align-items: center; width: 100%; height: 40px; padding: 0 8px;
+  display: flex; align-items: center; width: 100%; height: 38px; padding: 0 8px;
   font: inherit; color: var(--ink); text-align: left;
   background: transparent; border: 0; border-radius: 0; outline: none;
   cursor: default;
@@ -390,7 +390,7 @@ button { font: inherit; color: inherit; }
   --chip-bg: #e0e2e8; --chip-fg: var(--ink);
   flex: 1; min-width: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  height: 28px; padding: 0 12px; border-radius: 999px;
+  height: 26px; padding: 0 12px; border-radius: 999px;
   font-size: 13px; font-weight: 500; white-space: nowrap;
   background: var(--chip-bg); color: var(--chip-fg);
 }
