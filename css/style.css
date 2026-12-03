@@ -289,6 +289,24 @@ button { font: inherit; color: inherit; }
   .brand-panel__head { min-height: var(--topbar-h); background: var(--surface); padding-left: 24px; }
 }
 
+/* 보유 잉크 상단 바: [제목][저장됨] … [ink search][접은글][정렬]. 저장됨 문구는 제목 바로 오른쪽 (JS 가 .is-owned 와 빈칸 .topbar__sp 를 붙임). */
+.topbar.is-owned .topbar__title { flex: 0 1 auto; }
+.topbar.is-owned .save-status { margin-left: 0; }
+.topbar__sp { flex: 1 1 0; min-width: 0; }
+/* ink search 칸 (알약): 데스크톱은 상단 바, 폰은 브랜드 사이드바 맨 위 */
+.sbox { position: relative; display: flex; align-items: center; flex: none; }
+.sbox .si { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #8892ab; pointer-events: none; display: grid; }
+.sbox input {
+  width: 100%; height: 32px; padding: 0 14px 0 34px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; outline: none;
+}
+.sbox input::placeholder { color: #a0a6b5; }
+.sbox input:focus { border-color: var(--accent); background: #fff; }
+.topbar .sbox { width: 200px; }
+.brand-panel .sbox { margin: 12px 14px 0; }
+@media (max-width: 800px) { .topbar .sbox { display: none; } .brand-panel .sbox + .brand-panel__head { margin-top: 12px; } }
+@media (min-width: 801px) { .brand-panel .sbox { display: none; } }
+
 /* 표 왼쪽 여백(28px)은 행 추가 아이콘 자리 */
 .table-area { position: relative; padding-left: 28px; }
 

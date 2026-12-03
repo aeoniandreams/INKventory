@@ -103,13 +103,25 @@
   // 발색 색 필터 ('' = 전체, 또는 색 키): 제목 줄의 발색 칸 chevron 으로 고른다. 본병/소분 필터와 같이 켜면 둘 다 맞는 행만 나온다.
   let colorFilter = '';
   const colorFilterOn = () => !isTrade() && !!colorFilter;   // 일반 모드에서도 쓴다 (색 분류를 고치는 것만 관리자 모드)
-  const anyFilterOn = () => kindFilterOn() || colorFilterOn();
+  // 검색 ('ink search' 칸): 브랜드·잉크명·비고 글자에 입력한 단어가 모두 들어 있는 행만 보인다 (공백으로 나눈 단어 모두, 대소문자 무시). 보유 잉크에서만, 일반·관리자 모드 모두. 화면에 다시 들어오면 비워진다.
+  // 다른 필터와 같이 켜면 모두 맞는 행만 나오고, 켜져 있는 동안에는 행 추가를 쓰지 않는다.
+  let searchQuery = '';
+  const searchTokens = () => searchQuery.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
+  const searchOn = () => !isTrade() && searchTokens().length > 0;
+  const searchHit = (id, toks) => {
+    const d = data[id] || {};
+    const text = [d.brand, d.name, d.note].map((v) => String(v || '')).join(' ').normalize('NFC').toLowerCase();
+    return toks.every((t) => text.includes(t));
+  };
+  const anyFilterOn = () => kindFilterOn() || colorFilterOn() || searchOn();
   const colorsOf = (id) => { const v = data[id] && data[id].colors; return Array.isArray(v) ? v.filter((k) => COLOR_KEYS.includes(k)) : []; };
   const shownIds = () => {
     if (isTrade()) return order.filter((id) => data[id] && data[id].hasPortions);
     if (!anyFilterOn()) return order;
+    const toks = searchOn() ? searchTokens() : null;
     return order.filter((id) => (!kindFilterOn() || String((data[id] && data[id].kind) || '').startsWith(kindFilter))
-      && (!colorFilterOn() || colorsOf(id).includes(colorFilter)));
+      && (!colorFilterOn() || colorsOf(id).includes(colorFilter))
+      && (!toks || searchHit(id, toks)));
   };
   const pending = new Map();    // 아직 저장 안 된 변경. 키: "id|필드" 또는 "@order"
   let saveTimer = null;
@@ -688,10 +700,18 @@
 
   let exportTopBtn = null;   // 잉팔잉사 상단 바의 이미지 저장 버튼
   let helpTopBtn = null;     // 잉팔잉사 상단 바의 교환(교환 목록 창) 버튼
+  let searchTopBox = null;   // 보유 잉크 상단 바(데스크톱)의 ink search 칸
+  let topSpacer = null;      // 보유 잉크 상단 바: 제목·저장됨 문구와 오른쪽 버튼 사이를 밀어내는 빈칸
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
 
   function teardownBrandDrawer() {
+    if (searchTopBox) searchTopBox.remove();
+    searchTopBox = null;
+    if (topSpacer) topSpacer.remove();
+    topSpacer = null;
+    const tb = document.querySelector('.topbar');
+    if (tb) tb.classList.remove('is-owned');
     if (exportTopBtn) exportTopBtn.remove();
     exportTopBtn = null;
     if (helpTopBtn) helpTopBtn.remove();
@@ -704,6 +724,42 @@
     if (brandBackdrop) brandBackdrop.remove();
     brandToggleBtn = null;
     brandBackdrop = null;
+  }
+
+  // ── ink search 칸 (알약 모양): 데스크톱은 상단 바, 폰은 브랜드 사이드바 맨 위. 두 칸은 같은 글을 보여 준다 ──
+  const SEARCH_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>';
+  const searchBoxes = [];    // 화면에 있는 검색 입력칸들
+  let searchTimer = null;
+
+  function setSearch(v) {
+    searchQuery = v;
+    searchBoxes.forEach((inp) => { if (inp.value !== v) inp.value = v; });
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      if (!root || isTrade()) return;
+      rebuildRows();     // 필터와 같은 방식으로 표를 다시 그림 (선택·열린 창은 닫힘)
+      applyEditable();
+    }, 120);
+  }
+
+  function makeSearchBox() {
+    const d = document.createElement('div');
+    d.className = 'sbox';
+    d.setAttribute('role', 'search');
+    d.innerHTML = `<span class="si">${SEARCH_ICON}</span><input type="text" placeholder="ink search" aria-label="잉크 검색 (브랜드·잉크명·비고)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
+    const inp = d.querySelector('input');
+    inp.value = searchQuery;
+    searchBoxes.push(inp);
+    inp.addEventListener('input', () => setSearch(inp.value));
+    inp.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Escape' && inp.value) { e.preventDefault(); setSearch(''); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (window.matchMedia('(max-width: 800px)').matches) { inp.blur(); setBrandDrawer(false); }   // 폰: 키보드를 내리고 사이드바를 닫아 결과를 바로 보여 줌
+      }
+    });
+    return d;
   }
 
   function setupBrandDrawer() {
@@ -730,7 +786,14 @@
       topbar.appendChild(exportTopBtn);
       return;
     }
-    // 보유 잉크: 상단 바 오른쪽에 "저장됨" 문구 다음으로 [정렬], 폰에서는 그 오른쪽에 브랜드 사이드바 버튼 (만드는 순서가 곧 늘어서는 순서)
+    // 보유 잉크: 상단 바는 [제목][저장됨 문구] … [ink search(데스크톱)][접은글][정렬][브랜드 사이드바 버튼(폰)] (만드는 순서가 곧 늘어서는 순서). 저장됨 문구는 제목 바로 오른쪽.
+    topbar.classList.add('is-owned');
+    const saveEl = document.getElementById('saveStatus');
+    topSpacer = document.createElement('span');
+    topSpacer.className = 'topbar__sp';
+    if (saveEl) saveEl.after(topSpacer); else topbar.appendChild(topSpacer);
+    searchTopBox = makeSearchBox();
+    topbar.appendChild(searchTopBox);
     foldTopBtn = document.createElement('button');
     foldTopBtn.className = 'fold-top';
     foldTopBtn.type = 'button';
@@ -2145,6 +2208,8 @@
     root = container;
     kindFilter = '';   // 화면에 들어올 때마다 전체 보기로 시작
     colorFilter = '';
+    searchQuery = '';
+    searchBoxes.length = 0;
     foldOpen = false;  // 옆으로 접은글 [잉팔잉사] 도 늘 접힌 상태로 시작
     container.classList.toggle('is-trade', isTrade());
     container.classList.remove('fold-open');
@@ -2202,6 +2267,8 @@
     colorAnchor = null;
     renderBrands();
     setupZoom(container);
+    const brandPanel = container.querySelector('.brand-panel');
+    if (brandPanel && !isTrade()) brandPanel.insertBefore(makeSearchBox(), brandPanel.firstChild);   // 폰: 브랜드 사이드바 맨 위 (데스크톱에서는 CSS 로 숨김, 상단 바 쪽 칸을 씀)
     setupBrandDrawer();
     infoOpen = false;
     const infoEl = container.querySelector('.info-card');
@@ -2495,6 +2562,9 @@
     cMenuEl = null;
     kindFilter = '';
     colorFilter = '';
+    searchQuery = '';
+    searchBoxes.length = 0;
+    clearTimeout(searchTimer);
     root = null;
     showStatus();
   }
