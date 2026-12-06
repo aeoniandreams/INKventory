@@ -127,8 +127,85 @@
       const o = {};
       EX_COLS.forEach((c) => { o[c.k] = str(r && r[c.k], c.max); });
       if (r && r.bold === true) o.bold = true;       // 행 전체 굵게 (켜진 행만 저장)
+      const wid = str(r && r.wid, 40);                // 위시 잉크 표의 행과 이어진 행 (WISH 의 교환 희망 스위치로 생긴 행): 위시 행의 번호
+      if (wid) { o.wid = wid; if (r && r.buy === true) o.buy = true; }     // buy: 위시의 구매도 가능 스위치가 켜져 있음 (비고의 구매도 가능 문구를 못 지움)
       return o;
     });
+  }
+
+  // ── 위시 잉크 표 (wish.js) 와의 연동 ──
+  // 위시 행의 [교환 희망] 스위치가 켜지면 교환 표에 그 행(브랜드·잉크명)이 생기고 (wid = 위시 행 번호), [구매도 가능] 스위치가 켜지면 그 행 비고에 BUY_TEXT 가 들어간다.
+  // 브랜드·잉크명은 어느 쪽에서 고쳐도 다른 쪽에 반영된다. 위시 쪽 저장(wishToExchange)과 교환 쪽 저장(exchangeToWish)이 각각 부르고, 같은 문서(inkOwned)의 wishInk / exchangeRows 를 함께 쓴다.
+  const BUY_TEXT = '구매도 가능';
+  const hasText = (r) => !!(String(r.brand || '').trim() || String(r.name || '').trim());
+  function addBuyText(note) {
+    const s = String(note || '');
+    if (s.includes(BUY_TEXT)) return s;
+    return s.trim() ? BUY_TEXT + ', ' + s : BUY_TEXT;           // 문구를 맨 앞에, 다른 비고가 있으면 쉼표로 이어서
+  }
+  function delBuyText(note) {
+    let s = String(note || '');
+    const i = s.indexOf(BUY_TEXT);
+    if (i < 0) return s;
+    s = s.slice(0, i) + s.slice(i + BUY_TEXT.length);
+    return s.replace(/\s*[,，]\s*[,，]\s*/g, ', ').replace(/^\s*[,，]\s*/, '').replace(/\s*[,，]\s*$/, '').trim();
+  }
+  // 위시 표 → 교환 표: 위시 행(wish) 목록을 보고 교환 목록(ex)을 맞춘다. 새 목록을 돌려준다.
+  function wishToExchange(wish, ex) {
+    const exRows = cleanExchange(ex);
+    const active = new Map();                                    // 교환 희망이 켜진 (그리고 아직 얻지 않은) 위시 행
+    (Array.isArray(wish) ? wish : []).forEach((w) => { if (w && w.id && w.exch === true && w.gray !== true && hasText(w)) active.set(w.id, w); });
+    const seen = new Set();
+    const out = [];
+    exRows.forEach((r) => {
+      if (!r.wid) { out.push(r); return; }                       // 위시와 이어지지 않은 행은 그대로
+      const w = active.get(r.wid);
+      if (!w || seen.has(r.wid)) return;                         // 위시에서 꺼졌거나 지워진 행은 교환 표에서도 사라짐
+      seen.add(r.wid);
+      out.push(linkedRow(r, w));
+    });
+    active.forEach((w, id) => { if (!seen.has(id)) out.push(linkedRow(null, w)); });
+    return cleanExchange(out);
+  }
+  function linkedRow(old, w) {
+    let note = old ? String(old.note || '') : '';
+    if (w.buy === true) note = addBuyText(note);
+    else if (old && old.buy === true) note = delBuyText(note);   // 구매도 가능 스위치를 끈 때만 문구를 뺀다 (직접 적은 같은 말은 그대로)
+    const o = { brand: String(w.brand || ''), name: String(w.name || ''), note, wid: w.id };
+    if (old && old.bold === true) o.bold = true;
+    if (w.buy === true) o.buy = true;
+    return o;
+  }
+  // 교환 표 → 위시 표: 교환 쪽에서 고친 브랜드·잉크명을 위시 행에 옮기고, 교환 표에서 지워진 행은 위시의 교환 희망을 끈다.
+  // { wish, ex, changed } : wish = 새 위시 목록, ex = 구매도 가능 문구를 다시 맞춘 교환 목록, changed = wish 가 바뀌었는지
+  function exchangeToWish(wish, ex) {
+    const wishRows = Array.isArray(wish) ? wish : [];
+    const byId = new Map();
+    wishRows.forEach((w) => { if (w && w.id) byId.set(w.id, w); });
+    const live = new Map();
+    const outEx = [];
+    cleanExchange(ex).forEach((r) => {
+      if (!r.wid) { outEx.push(r); return; }
+      const w = byId.get(r.wid);
+      if (!w || w.exch !== true || w.gray === true) {            // 이어진 위시 행이 없어졌거나 꺼짐: 이어짐만 풀고 글자는 그대로 둔다
+        delete r.wid; delete r.buy;
+        if (hasText(r) || r.note.trim()) outEx.push(r);
+        return;
+      }
+      if (!hasText(r) || live.has(r.wid)) return;                // 브랜드·잉크명을 모두 지운 행은 삭제한 것으로 본다
+      if (w.buy === true) { r.note = addBuyText(r.note); r.buy = true; } else delete r.buy;
+      live.set(r.wid, r);
+      outEx.push(r);
+    });
+    let changed = false;
+    const outWish = wishRows.map((w) => {
+      if (!w || !w.id || w.exch !== true) return w;
+      const r = live.get(w.id);
+      if (!r) { changed = true; return Object.assign({}, w, { exch: false }); }
+      if (r.brand !== w.brand || r.name !== w.name) { changed = true; return Object.assign({}, w, { brand: r.brand, name: r.name }); }
+      return w;
+    });
+    return { wish: outWish, ex: outEx, changed };
   }
 
   let dlg = null;
@@ -149,7 +226,7 @@
   function exRowHtml(r, i, admin) {
     let h = `<tr data-i="${i}"${r.bold ? ' class="is-bold"' : ''}>`;
     EX_COLS.forEach((c) => {
-      if (admin) h += `<td><div class="cell-wrap" data-v="${esc(r[c.k])}"><textarea class="cell" rows="1" data-i="${i}" data-k="${c.k}" maxlength="${c.max}" aria-label="${esc(c.label)} ${i + 1}행" autocomplete="off" spellcheck="false">${esc(r[c.k])}</textarea></div></td>`;
+      if (admin) h += `<td><div class="cell-wrap" data-v="${esc(r[c.k])}"><textarea class="cell" rows="1" data-i="${i}" data-k="${c.k}" maxlength="${c.max}" aria-label="${esc(c.label)} ${i + 1}행" autocomplete="off" spellcheck="false"${r.buy && c.k === 'note' ? ` title="${BUY_TEXT} 문구는 위시 잉크 표에서 스위치를 꺼야 지울 수 있어요"` : ''}>${esc(r[c.k])}</textarea></div></td>`;
       else h += `<td><div class="xc">${esc(r[c.k])}</div></td>`;
     });
     return h + '</tr>';
@@ -329,6 +406,7 @@
     for (let i = f.s + step; step > 0 ? i <= f.t : i >= f.t; i += step) {
       const r = ctx.exchange[i];
       if (!r || r[f.k] === val) continue;
+      if (r.buy && f.k === 'note' && !val.includes(BUY_TEXT)) continue;       // 구매도 가능 문구가 잠긴 행의 비고는 문구가 지워지게 채우지 않는다
       r[f.k] = val;
       const ta = dlg.querySelector(`.notice-exch textarea[data-i="${i}"][data-k="${f.k}"]`);
       if (ta) { ta.value = val; ta.parentNode.dataset.v = val; }
@@ -458,6 +536,24 @@
     if (ctx.onExchange) ctx.onExchange(cleanExchange(ctx.exchange).filter((r) => EX_COLS.some((c) => String(r[c.k]).trim())));
   }
 
+  // 위시의 구매도 가능 스위치가 켜진 행(buy)은 비고에서 BUY_TEXT 를 지우거나 고칠 수 없다 (그 옆에 다른 비고를 쓰는 건 괜찮음). 지워지는 입력이면 바로 전 내용으로 되돌리고 true.
+  function lockBack(t, i) {
+    const r = ctx.exchange[i];
+    if (!r || !r.buy || t.dataset.k !== 'note' || t.value.includes(BUY_TEXT)) return false;
+    const before = String(r.note || '');
+    const caret = Math.max(0, Math.min(before.length, t.selectionStart + (before.length - t.value.length)));
+    t.value = before;
+    t.setSelectionRange(caret, caret);
+    t.parentNode.dataset.v = before;
+    const msg = dlg.querySelector('.sort-msg');
+    if (msg) {
+      clearTimeout(sortMsgTimer);
+      msg.textContent = `${BUY_TEXT} 문구는 위시 잉크 표에서 스위치를 꺼야 지울 수 있어요.`;
+      sortMsgTimer = setTimeout(() => { msg.textContent = ''; }, 3500);
+    }
+    return true;
+  }
+
   function setTab(t) {
     tab = t;
     closeExMenu();
@@ -497,10 +593,21 @@
       if (!t) return;
       const i = Number(t.dataset.i);
       if (!ctx.exchange[i]) return;
+      if (!e.isComposing && lockBack(t, i)) return;              // 구매도 가능 문구를 지우려 한 입력은 되돌린다
       ctx.exchange[i][t.dataset.k] = t.value;
       t.parentNode.dataset.v = t.value;
       scheduleExchange();
       positionExFill();      // 칸이 비면 채우기 핸들을 숨기고, 내용이 생기면 보여 줌 (줄 수가 바뀌어 칸 높이가 달라질 수도 있음)
+    });
+    // 한글 조합이 끝난 뒤에도 문구가 지워졌는지 확인 (조합 중에는 되돌리지 않음)
+    ex.addEventListener('compositionend', (e) => {
+      const t = e.target.closest('textarea[data-i]');
+      const i = t ? Number(t.dataset.i) : -1;
+      if (!t || !ctx.exchange[i]) return;
+      if (lockBack(t, i)) return;
+      ctx.exchange[i][t.dataset.k] = t.value;
+      t.parentNode.dataset.v = t.value;
+      scheduleExchange();
     });
     ex.addEventListener('keydown', (e) => {
       const t = e.target.closest('textarea[data-i]');
@@ -677,6 +784,8 @@
     render,
     cleanExchange,
     defaultExchange: () => cleanExchange(EX_SEED),
+    wishToExchange,
+    exchangeToWish,
     defaultHtml: () => linesToHtml(DEFAULT_LINES),
     // 알림창. c.mode: 'info' = 안내 글만 (처음 접속 때 자동), 'exch' = 교환 표만 (상단 바 교환 버튼)
     open(c) {

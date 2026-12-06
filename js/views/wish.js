@@ -6,7 +6,8 @@
 // 위쪽의 [잉크] [만년필] 두 박스로 표를 바꿔 본다 (박스를 누르면 화면 주소가 바뀌어 상단 바 제목·사이드바 표시가 함께 바뀐다).
 // 데이터
 //   · WISH 는 공개 문서 inventory/inkOwned 의 필드 (누구나 읽고 관리자만 씀. 일반 모드는 공개 읽기 주소로 읽음)
-//       wishInk: [{brand, name, gray, bold}], wishPens: [{name, gray, bold}]
+//       wishInk: [{id, brand, name, exch, buy, gray, bold}], wishPens: [{name, gray, bold}]
+//     wishInk 의 exch(교환 희망)·buy(구매도 가능)는 알약 스위치 열. 저장할 때 같은 문서의 exchangeRows(잉팔잉사 교환 표)도 함께 맞춘다 (js/views/ink-notice.js 의 wishToExchange / exchangeToWish, 행 번호 id ↔ 교환 행의 wid)
 //     예전에 관리자 전용 문서(inkPrivate)에 있던 위시는, 관리자가 WISH 를 열 때 공개 문서에 아직 없는 표만 공개 문서로 복사한다 (관리자 전용 문서의 것은 백업으로 남김).
 //   · ARRIVALS 는 관리자 전용 문서 inventory/inkPrivate 의 필드 (읽기·쓰기 모두 관리자만)
 //       arrivalsInk: [{date, brand, name, place, gray, bold}], arrivalsPens: [{date, name, price, place, gray, bold}]  (구매처 = place, 구매 가격 = price)
@@ -44,21 +45,24 @@ function createListView(cfg) {
   // 행마다 고유 번호(id)가 필요한 표(보유 만년필: 가격을 관리자 전용 문서에 이 번호로 따로 저장)
   const newId = () => 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const noFlags = !!cfg.flags && !cfg.flags.length;                 // 회색·굵게 표시를 쓰지 않는 표 (보유 만년필)
-  const blankRow = (t) => { const o = {}; t.cols.forEach((c) => { o[c.k] = ''; }); o.gray = false; o.bold = false; if (cfg.rowIds) o.id = newId(); return o; };
-  const isBlank = (t, r) => !t.cols.some((c) => String(r[c.k] || '').trim());
+  // 스위치 열(toggle: true)은 글자가 아니라 켜짐/꺼짐 (true/false). 위시 잉크의 [교환 희망] [구매도 가능]. 스위치 열이 있는 표(t.ids)는 행마다 번호(id)가 있어 교환 표의 행과 이어진다.
+  const hasIds = (t) => !!(cfg.rowIds || (t && t.ids));
+  const textCols = (t) => t.cols.filter((c) => !c.toggle);
+  const blankRow = (t) => { const o = {}; t.cols.forEach((c) => { o[c.k] = c.toggle ? false : ''; }); o.gray = false; o.bold = false; if (hasIds(t)) o.id = newId(); return o; };
+  const isBlank = (t, r) => !textCols(t).some((c) => String(r[c.k] || '').trim());
   const cleanRows = (t, rows) => (Array.isArray(rows) ? rows : []).slice(0, MAX_ROWS).map((r) => {
     const o = {};
-    t.cols.forEach((c) => { o[c.k] = str(r && r[c.k], c.max); });
+    t.cols.forEach((c) => { o[c.k] = c.toggle ? !!(r && r[c.k] === true) : str(r && r[c.k], c.max); });
     o.gray = !noFlags && !!(r && r.gray === true);
     o.bold = !noFlags && !!(r && r.bold === true);
-    if (cfg.rowIds) o.id = str(r && r.id, 40) || newId();
+    if (hasIds(t)) o.id = str(r && r.id, 40) || newId();
     return o;
   });
   // 공개 문서에 저장할 행 (관리자 전용 열은 뺌: 보유 만년필의 가격은 관리자 전용 문서에 따로 저장)
   const saveRow = (t, r) => {
     const o = {};
     t.cols.forEach((c) => { if (!c.priv) o[c.k] = r[c.k]; });
-    if (cfg.rowIds) o.id = r.id;
+    if (hasIds(t)) o.id = r.id;
     if (!noFlags) { o.gray = r.gray; o.bold = r.bold; }
     return o;
   };
@@ -223,8 +227,18 @@ function createListView(cfg) {
     setStatus('saving');
     chain = chain.then(async () => {
       try {
-        const { db, doc, setDoc } = await INKFB.withTimeout(INKFB.db());
-        await INKFB.withTimeout(setDoc(doc(db, ...savePath()), { [t.field]: rows.map((r) => saveRow(t, r)) }, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
+        const { db, doc, getDoc, setDoc } = await INKFB.withTimeout(INKFB.db());
+        const saved = rows.map((r) => saveRow(t, r));
+        const payload = { [t.field]: saved };
+        if (t.exchSync && window.INKNOTICE) {          // 위시 잉크: [교환 희망]·[구매도 가능]·브랜드·잉크명을 잉팔잉사의 교환 표에도 맞춰 같이 저장 (같은 문서의 exchangeRows)
+          const snap = await INKFB.withTimeout(getDoc(doc(db, ...PUBLIC_PATH)));
+          const d = snap.exists() ? snap.data() : {};
+          const N = window.INKNOTICE;
+          const base = N.cleanExchange(Array.isArray(d.exchangeRows) ? d.exchangeRows : N.defaultExchange());     // 교환 표를 아직 저장한 적이 없으면 처음 목록(시트에서 옮긴 것)에 이어서
+          const next = N.wishToExchange(saved, base);
+          if (JSON.stringify(next) !== JSON.stringify(base)) payload.exchangeRows = next;
+        }
+        await INKFB.withTimeout(setDoc(doc(db, ...savePath()), payload, { merge: true }));   // 네트워크가 멈추면 시간이 지나 실패로 보고 다시 시도 (뒤의 저장까지 막히지 않게)
         const priv = t.privField && t.cols.find((c) => c.priv);
         if (priv) {                                    // 관리자 전용 열(가격)은 관리자 전용 문서에 { 행 번호: 값 } 으로 (이 필드만 통째로 바꿈)
           const m = {};
@@ -268,6 +282,11 @@ function createListView(cfg) {
     const cls = [r.gray ? 'is-gray' : '', r.bold ? 'is-bold' : ''].filter(Boolean).join(' ');
     let h = `<tr data-i="${i}"${cls ? ` class="${cls}"` : ''}>`;
     visCols(t).forEach((c) => {
+      if (c.toggle) {
+        const on = r[c.k] === true;
+        h += `<td class="c-switch col-${c.k}${on ? ' has-val' : ''}"><button class="pill-switch" type="button" role="switch" aria-checked="${on}" data-sw="${c.k}" aria-label="${esc(c.label)} ${i + 1}행" tabindex="-1"${edit && !r.gray ? '' : ' disabled'}><i aria-hidden="true"></i></button></td>`;
+        return;
+      }
       h += `<td class="c-text"><div class="cell-wrap" data-v="${esc(r[c.k])}"><textarea class="cell" rows="1" data-k="${c.k}" maxlength="${c.max}" aria-label="${esc(c.label)} ${i + 1}행" autocomplete="off" spellcheck="false"${edit ? '' : ' readonly tabindex="-1"'}>${esc(r[c.k])}</textarea></div></td>`;
     });
     return h + '</tr>';
@@ -289,7 +308,7 @@ function createListView(cfg) {
       const total = cols.reduce((n, c) => n + c.w, 0);
       wrap.hidden = false; msg.hidden = true;
       table.innerHTML = `<colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join('')}</colgroup>`
-        + `<thead><tr>${cols.map((c) => `<th scope="col">${esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody>`;
+        + `<thead><tr>${cols.map((c) => `<th scope="col"${c.toggle ? ' class="c-sw-h"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody>`;
       const fold = root.querySelector('.fold');
       if (fold) { fold.hidden = true; fold.innerHTML = ''; }
       return;
@@ -318,7 +337,7 @@ function createListView(cfg) {
     const foldIdx = grayFold ? shown.filter((i) => rowsNow[i].gray) : [];     // 회색 행은 표 맨 아래의 접은글로
     const colgroup = `<colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join('')}</colgroup>`;
     table.innerHTML = colgroup
-      + `<thead><tr>${cols.map((c) => `<th scope="col">${esc(c.label)}</th>`).join('')}</tr></thead>`
+      + `<thead><tr>${cols.map((c) => `<th scope="col"${c.toggle ? ' class="c-sw-h"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead>`
       + `<tbody>${mainIdx.map((i) => rowHtml(t, rowsNow[i], i, edit)).join('')}</tbody>`;
     const fold = root.querySelector('.fold');
     if (fold) {
@@ -459,7 +478,7 @@ function createListView(cfg) {
     const sr = selectedRows();
     if (!sr.length) return;
     const on = !sr.every((x) => x[flag]);
-    sr.forEach((x) => { x[flag] = on; });
+    sr.forEach((x) => { x[flag] = on; if (flag === 'gray' && on) { tabNow().cols.forEach((c) => { if (c.toggle) x[c.k] = false; }); } });    // 얻은(회색) 행은 교환 희망·구매도 가능이 꺼진다
     if (flag === 'gray' && grayFold) {         // 회색 행은 표 맨 아래 접은글로 옮겨 가고(또는 풀면 표의 맨 아래로 돌아오고), 선택은 풀린다
       clearSel();
       render();
@@ -511,7 +530,7 @@ function createListView(cfg) {
     }
     const S = window.INKSORT || { sortText: (s) => String(s || '').toLowerCase(), compareText: (a, b) => (a < b ? -1 : a > b ? 1 : 0) };
     const rows = rowsOf();
-    const keys = new Map(rows.map((r) => [r, t.cols.map((c) => S.sortText(r[c.k]))]));
+    const keys = new Map(rows.map((r) => [r, textCols(t).map((c) => S.sortText(r[c.k]))]));
     const next = rows.slice().sort((x, y) => {
       const bx = isBlank(t, x);
       const by = isBlank(t, y);
@@ -557,7 +576,7 @@ function createListView(cfg) {
     if (!r) return;
     // 내용이 하나도 없는 빈 행은 물어보지 않고 바로 지운다. 내용이 있으면 한 번 확인.
     if (!isBlank(t, r)) {
-      const label = t.cols.map((c) => String(r[c.k] || '').trim()).filter(Boolean).join(' ');
+      const label = textCols(t).map((c) => String(r[c.k] || '').trim()).filter(Boolean).join(' ');
       if (!window.confirm(`"${label}" 행을 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
     }
     rows.splice(i, 1);
@@ -1056,8 +1075,9 @@ function createListView(cfg) {
       const tr = e.target.closest('tbody tr');
       if (!tr || !canEdit()) return;
       const i = Number(tr.dataset.i);
+      if (!e.target.matches('textarea')) { clearSel(); return; }       // 스위치를 눌렀을 때는 행을 선택하지 않는다 (선택 창이 옆 줄의 스위치를 가리지 않게)
       const td = e.target.closest('td');
-      if (td) { selCol = td.cellIndex; if (!fillDrag) fillSel = { c: td.cellIndex, r0: i, r1: i, src: i }; }
+      if (td) { selCol = td.cellIndex; if (!fillDrag) fillSel = e.target.matches('textarea') ? { c: td.cellIndex, r0: i, r1: i, src: i } : null; }     // 스위치 칸에는 채우기 핸들이 없다
       if (shiftHold && selA != null) setSel(selA, i); else setSel(i, i);
     });
     wrap.addEventListener('pointerdown', (e) => {
@@ -1086,6 +1106,19 @@ function createListView(cfg) {
       const i = Number(tr.dataset.i);
       setSel(i, i);
       openCtx(x, y, i);
+    });
+
+    // 알약 스위치(교환 희망·구매도 가능): 누르면 켜짐 ↔ 꺼짐
+    wrap.addEventListener('click', (e) => {
+      const sw = e.target.closest('.pill-switch');
+      if (!sw || !canEdit() || sw.disabled) return;
+      const tr = sw.closest('tr');
+      const r = rowsOf()[Number(tr.dataset.i)];
+      if (!r) return;
+      r[sw.dataset.sw] = !(r[sw.dataset.sw] === true);
+      sw.setAttribute('aria-checked', String(r[sw.dataset.sw] === true));
+      sw.closest('td').classList.toggle('has-val', r[sw.dataset.sw] === true);
+      schedule(tabNow());
     });
 
     wrap.addEventListener('input', (e) => {
@@ -1172,9 +1205,11 @@ function createListView(cfg) {
     route: 'wish', ariaLabel: '위시 표', publicDoc: true, importFile: true, sort: 'text', zoomNote: true,
     sortTitle: '가나다순으로 정렬 (회색 행은 맨 아래)',
     tabs: [
-      { id: 'ink', label: '잉크', field: 'wishInk', foldLabel: '득잉 성공', empty: '등록된 위시 잉크가 없습니다.', cols: [
+      { id: 'ink', label: '잉크', field: 'wishInk', foldLabel: '득잉 성공', empty: '등록된 위시 잉크가 없습니다.', ids: true, exchSync: true, cols: [
         { k: 'brand', label: '브랜드명', w: 40, max: 100 },
         { k: 'name', label: '잉크명', w: 60, max: 100 },
+        { k: 'exch', label: '교환 희망', w: 22, toggle: true },      // 켜면 잉팔잉사의 교환 표에 이 행(브랜드·잉크명)이 생김 (js/views/ink-notice.js wishToExchange)
+        { k: 'buy', label: '구매도 가능', w: 24, toggle: true },     // 켜면 그 교환 행의 비고에 '구매도 가능' 이 적히고 교환 창에서는 지울 수 없음
       ] },
       { id: 'pen', label: '만년필', field: 'wishPens', foldLabel: '득펜 성공', empty: '등록된 위시 만년필이 없습니다.', cols: [
         { k: 'name', label: '제품명', w: 100, max: 100 },

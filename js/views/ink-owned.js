@@ -233,6 +233,13 @@
         privTop.soldLog = merged;
         soldSent = { merged, ts: sentNew.map((g) => g.t) };
       }
+      // 교환 표 저장: 위시 잉크 표와 이어진 행(wid)이 있거나 위시에 교환 희망이 켜진 행이 있으면 위시 쪽도 맞춘다 (브랜드·잉크명, 교환 표에서 지운 행은 위시의 교환 희망 끔, 구매도 가능 문구)
+      if (pub.exchangeRows !== undefined && window.INKNOTICE) {
+        const snap = await INKFB.withTimeout(getDoc(doc(db, ...DOC_PATH)));
+        const res = window.INKNOTICE.exchangeToWish(snap.exists() ? snap.data().wishInk : [], pub.exchangeRows);
+        pub.exchangeRows = res.ex;
+        if (res.changed) pub.wishInk = res.wish;
+      }
       const jobs = [];
       if (pub.order || pub.rows || pub.saleNotice !== undefined || pub.exchangeRows !== undefined) jobs.push(setDoc(doc(db, ...DOC_PATH), pub, { merge: true }));
       if (Object.keys(priv).length || Object.keys(privTop).length) jobs.push(setDoc(doc(db, ...PRIVATE_PATH), Object.assign({}, Object.keys(priv).length ? { rows: priv } : {}, privTop), { merge: true }));
