@@ -1208,8 +1208,8 @@ function createListView(cfg) {
       { id: 'ink', label: '잉크', field: 'wishInk', foldLabel: '득잉 성공', empty: '등록된 위시 잉크가 없습니다.', ids: true, exchSync: true, cols: [
         { k: 'brand', label: '브랜드명', w: 40, max: 100 },
         { k: 'name', label: '잉크명', w: 60, max: 100 },
-        { k: 'exch', label: '교환 희망', w: 22, toggle: true },      // 켜면 잉팔잉사의 교환 표에 이 행(브랜드·잉크명)이 생김 (js/views/ink-notice.js wishToExchange)
-        { k: 'buy', label: '구매도 가능', w: 24, toggle: true },     // 켜면 그 교환 행의 비고에 '구매도 가능' 이 적히고 교환 창에서는 지울 수 없음
+        { k: 'exch', label: '교환 희망', w: 22, toggle: true, adminOnly: true },      // 켜면 잉팔잉사의 교환 표에 이 행(브랜드·잉크명)이 생김 (js/views/ink-notice.js wishToExchange)
+        { k: 'buy', label: '구매도 가능', w: 24, toggle: true, adminOnly: true },     // 켜면 그 교환 행의 비고에 '구매도 가능' 이 적히고 교환 창에서는 지울 수 없음
       ] },
       { id: 'pen', label: '만년필', field: 'wishPens', foldLabel: '득펜 성공', empty: '등록된 위시 만년필이 없습니다.', cols: [
         { k: 'name', label: '제품명', w: 100, max: 100 },

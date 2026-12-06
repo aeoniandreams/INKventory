@@ -1170,11 +1170,6 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
 .bell-empty { margin: 0; padding: 14px 10px; text-align: center; color: var(--muted); }
 @media (max-width: 800px) { .bell-menu { font-size: 12px; line-height: 1.65; } }   /* 폰: 안내 카드 글(12px)과 같게 */
 
-/* WISH 잉크의 교환 희망·구매도 가능 알약 스위치 열 (스위치 모양은 보유 잉크의 소분 가능과 같음). 일반 모드(고칠 수 없음)에는 스위치 대신 켜진 칸에 O 만 보인다 */
+/* WISH 잉크의 교환 희망·구매도 가능 알약 스위치 열 (스위치 모양은 보유 잉크의 소분 가능과 같음). 일반 모드에는 이 두 열이 보이지 않는다 (wish.js adminOnly) */
 .wish-layout .grid th.c-sw-h { text-align: center; padding: 0 4px; line-height: 1.3; }
 .wish-layout .grid tbody tr.is-gray .pill-switch { opacity: .45; }
-.is-wish:not(.is-editable) .wish-layout .pill-switch { display: none; }
-.is-wish:not(.is-editable) .wish-layout .grid td.c-switch.has-val::after {
-  content: 'O'; position: absolute; inset: 0; display: grid; place-items: center;
-  font-weight: 700; color: var(--accent); pointer-events: none;
-}
