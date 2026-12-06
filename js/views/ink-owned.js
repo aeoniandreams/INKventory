@@ -904,27 +904,32 @@
     return d;
   }
 
+  // 상단 바의 판매 완료 알림(bell) 버튼과 목록: 잉팔잉사·보유 잉크 모두, 상단 바 오른쪽 버튼들 중 맨 왼쪽 (관리자 모드에서만 보임)
+  function createBell(topbar) {
+    bellTopBtn = document.createElement('button');
+    bellTopBtn.className = 'icon-btn bell-btn';
+    bellTopBtn.type = 'button';
+    bellTopBtn.hidden = true;
+    bellTopBtn.setAttribute('aria-haspopup', 'true');
+    bellTopBtn.setAttribute('aria-expanded', 'false');
+    bellTopBtn.innerHTML = BELL_ICON + '<span class="bell-dot" hidden></span>';
+    bellTopBtn.addEventListener('click', () => { if (bellMenu && !bellMenu.hidden) closeBell(true); else openBell(); });
+    topbar.appendChild(bellTopBtn);
+    bellMenu = document.createElement('div');
+    bellMenu.className = 'bell-menu';
+    bellMenu.hidden = true;
+    bellMenu.setAttribute('role', 'region');
+    bellMenu.setAttribute('aria-label', '판매 완료 알림');
+    document.body.appendChild(bellMenu);
+    updateBell();
+  }
+
   function setupBrandDrawer() {
     teardownBrandDrawer();
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
     if (isTrade()) {                       // 잉팔잉사에는 브랜드 목록이 없다. 상단 바 오른쪽에 교환(⟳) 버튼, 관리자 모드에서는 그 오른쪽에 이미지 저장 버튼
-      bellTopBtn = document.createElement('button');
-      bellTopBtn.className = 'icon-btn bell-btn';
-      bellTopBtn.type = 'button';
-      bellTopBtn.hidden = true;
-      bellTopBtn.setAttribute('aria-haspopup', 'true');
-      bellTopBtn.setAttribute('aria-expanded', 'false');
-      bellTopBtn.innerHTML = BELL_ICON + '<span class="bell-dot" hidden></span>';
-      bellTopBtn.addEventListener('click', () => { if (bellMenu && !bellMenu.hidden) closeBell(true); else openBell(); });
-      topbar.appendChild(bellTopBtn);
-      bellMenu = document.createElement('div');
-      bellMenu.className = 'bell-menu';
-      bellMenu.hidden = true;
-      bellMenu.setAttribute('role', 'region');
-      bellMenu.setAttribute('aria-label', '판매 완료 알림');
-      document.body.appendChild(bellMenu);
-      updateBell();
+      createBell(topbar);
       helpTopBtn = document.createElement('button');
       helpTopBtn.className = 'icon-btn';
       helpTopBtn.type = 'button';
@@ -945,6 +950,7 @@
       return;
     }
     // 보유 잉크: 상단 바는 [제목][저장됨 문구] … [ink search(데스크톱)][접은글][정렬][브랜드 사이드바 버튼(폰)] (만드는 순서가 곧 늘어서는 순서). 저장됨 문구는 제목 바로 오른쪽.
+    createBell(topbar);
     searchTopBox = makeSearchBox();
     topbar.appendChild(searchTopBox);
     foldTopBtn = document.createElement('button');
