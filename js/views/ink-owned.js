@@ -53,7 +53,7 @@
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
   const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
   const FOLD_HIDDEN_OPEN = ['note'];
-  let foldOpen = false;         // 접은글을 펼쳤는지 (화면에 들어올 때마다 접힌 상태로 시작)
+  let foldOpen = true;          // 접은글: true = 소분 가능·잉팔잉사·가격 열 보임 (화면에 들어올 때마다 이 상태로 시작), false = 비고 열 보임
   const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
@@ -951,9 +951,9 @@
     foldTopBtn.className = 'fold-top';
     foldTopBtn.type = 'button';
     foldTopBtn.hidden = !isAdminMode();
-    foldTopBtn.title = '소분 가능·잉팔잉사·가격 열 보기';
+    foldTopBtn.title = foldOpen ? '비고 열 보기' : '소분 가능·잉팔잉사·가격 열 보기';
     foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
-    foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">잉팔잉사</span>';
+    foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">' + (foldOpen ? '비고' : '소분 여부') + '</span>';
     foldTopBtn.addEventListener('click', () => setFold(!foldOpen));
     topbar.appendChild(foldTopBtn);
     sortTopBtn = document.createElement('button');
@@ -1556,7 +1556,7 @@
     root.querySelectorAll('.fold-btn').forEach((b) => b.setAttribute('aria-expanded', String(foldOpen)));
     if (foldTopBtn) foldTopBtn.setAttribute('aria-expanded', String(foldOpen));
     // 펼치면 비고 열이 숨으므로, 접었을 때 무엇이 나오는지 알 수 있게 이름을 [비고]로 바꾼다 (화살표 방향은 CSS 가 바꿈)
-    const foldName = foldOpen ? '비고' : '잉팔잉사';
+    const foldName = foldOpen ? '비고' : '소분 여부';
     const foldTitle = foldOpen ? '비고 열 보기' : '소분 가능·잉팔잉사·가격 열 보기';
     [...root.querySelectorAll('.fold-btn'), foldTopBtn].forEach((b) => {
       if (!b) return;
@@ -2368,9 +2368,9 @@
     colorFilter = '';
     searchQuery = '';
     searchBoxes.length = 0;
-    foldOpen = false;  // 옆으로 접은글 [잉팔잉사] 도 늘 접힌 상태로 시작
+    foldOpen = true;   // 옆으로 접은글은 늘 잉팔잉사(소분 가능·잉팔잉사·가격 열)가 먼저 보이는 상태로 시작
     container.classList.toggle('is-trade', isTrade());
-    container.classList.remove('fold-open');
+    container.classList.add('fold-open');
     hydrateFromCache();   // 전에 받아 둔 내용이 있으면 처음부터 채워서 그림
     container.innerHTML = `
       <p class="notice" role="alert" hidden></p>
@@ -2388,7 +2388,7 @@
         <ul class="menu" role="listbox" aria-label="본병/소분" hidden></ul>
         <ul class="menu filter-menu" role="listbox" aria-label="본병/소분 필터" hidden></ul>
         ${isTrade() ? '' : '<div class="menu color-menu" role="group" aria-label="발색 색 분류" hidden></div>'}
-        ${isTrade() ? '' : `<div class="fold-bar"><p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p><button class="fold-btn" type="button" aria-expanded="false" title="소분 가능·잉팔잉사·가격 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">잉팔잉사</span></button></div>`}
+        ${isTrade() ? '' : `<div class="fold-bar"><p class="zoom-note">표는 확대/축소가 가능합니다! (모바일 ver.)</p><button class="fold-btn" type="button" aria-expanded="true" title="비고 열 보기"><svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">비고</span></button></div>`}
         <div class="table-wrap" tabindex="0" role="region" aria-label="보유 잉크 표">
           <table class="grid" style="min-width:${adminW()}px">
             <colgroup>${COLUMNS.map((c, i) => (i === LEVEL_COL ? `<col class="col-${c.key}">` : `<col class="col-${c.key}" style="width:${c.width}px">`)).join('')}</colgroup>

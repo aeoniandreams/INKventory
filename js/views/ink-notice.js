@@ -162,10 +162,13 @@
     const admin = !!ctx.editable;
     if (admin && !ctx.exchange.length) ctx.exchange.push(BLANK());     // 목록이 비어도 칸을 눌러 쓸 수 있게 빈 행 하나 (빈 행은 저장하지 않는다)
     const shown = admin ? ctx.exchange : ctx.exchange.filter((r) => !isBlank(r));
-    if (!admin && !shown.length) { box.innerHTML = '<div class="exch-empty">등록된 교환 목록이 없습니다.</div>'; return; }
+    if (!admin && !shown.length) { box.innerHTML = '<div class="exch-empty">등록된 교환 목록이 없습니다.</div>'; const sb0 = dlg.querySelector('[data-sort]'); if (sb0) sb0.hidden = true; return; }
     const total = EX_COLS.reduce((n, c) => n + c.w, 0);
     const pct = (w) => `${((w / total) * 100).toFixed(2)}%`;
+    const sb = dlg.querySelector('[data-sort]');
+    if (sb) sb.hidden = !(admin && tab === 'exch');
     box.innerHTML = `<table class="exch-table"><thead><tr>${EX_COLS.map((c) => `<th style="width:${pct(c.w)}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${shown.map((r, i) => exRowHtml(r, i, admin)).join('')}</tbody></table>`;
+    if (admin) ensureExFill(box);
     positionExPop();
   }
 
@@ -214,12 +217,160 @@
   let exSel = -1;
   let exSelK = 'brand';   // 선택한 칸의 열
   let exPop = null;
+
+  // ── 칸 선택 + 채우기 핸들 (다른 표와 같은 방식): 내용이 있는 칸을 고르면 오른쪽 아래 꼭짓점에 작은 원이 나타나고, 위·아래로 끌면 같은 열의 지나간 칸에 그 내용이 채워진다 ──
+  let exBox = null;       // 선택 상자
+  let exHandle = null;    // 채우기 핸들
+  let exFill = null;      // 끄는 중: { k: 열, s: 원본 행, t: 끝 행, y: 포인터 높이 }
+  let exFillRaf = 0;
+  const exRows = () => [...dlg.querySelectorAll('.notice-exch tbody tr')];
+  function exCellTd(i, k) {
+    const ta = dlg.querySelector(`.notice-exch textarea[data-i="${i}"][data-k="${k}"]`);
+    return ta && ta.closest('td');
+  }
+  function positionExFill() {
+    if (!dlg || !exBox || !exHandle) return;
+    const ex = dlg.querySelector('.notice-exch');
+    const td = ctx.editable && tab === 'exch' && dlg.open && exSel >= 0 ? exCellTd(exSel, exSelK) : null;
+    const src = exFill ? ctx.exchange[exFill.s] : ctx.exchange[exSel];
+    const key = exFill ? exFill.k : exSelK;
+    const has = !!(td && src && String(src[key] || '').trim());
+    if (!has) { exBox.hidden = true; exHandle.hidden = true; return; }
+    const cr = ex.getBoundingClientRect();
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left - cr.left + ex.scrollLeft - ex.clientLeft, t: r.top - cr.top + ex.scrollTop - ex.clientTop, w: r.width, h: r.height }; };
+    const a = rect(td);
+    let top = a.t;
+    let bottom = a.t + a.h;
+    if (exFill) {                                           // 끄는 중에는 원본 칸에서 지금 위치까지 상자를 늘린다
+      const lo = exCellTd(Math.min(exFill.s, exFill.t), exFill.k);
+      const hi = exCellTd(Math.max(exFill.s, exFill.t), exFill.k);
+      if (lo && hi) { top = rect(lo).t; const h = rect(hi); bottom = h.t + h.h; }
+    }
+    exBox.hidden = false;
+    exBox.style.left = a.l + 'px';
+    exBox.style.top = top + 'px';
+    exBox.style.width = a.w + 'px';
+    exBox.style.height = (bottom - top) + 'px';
+    exHandle.hidden = false;
+    exHandle.style.left = (a.l + a.w) + 'px';
+    exHandle.style.top = bottom + 'px';
+  }
+  function exFillTarget(y) {
+    const rows = exRows();
+    if (!rows.length) return 0;
+    for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (y < r.bottom) return i; }
+    return rows.length - 1;
+  }
+  function exFillTick() {                                  // 끌면서 표의 위·아래 가장자리에 가면 표가 따라 스크롤
+    exFillRaf = 0;
+    if (!exFill) return;
+    const ex = dlg.querySelector('.notice-exch');
+    const cr = ex.getBoundingClientRect();
+    const headB = ex.querySelector('thead th').getBoundingClientRect().bottom;
+    const edge = 28;
+    let dy = 0;
+    if (exFill.y > cr.bottom - edge) dy = Math.min(16, (exFill.y - (cr.bottom - edge)) / 2 + 3);
+    else if (exFill.y < headB + edge && ex.scrollTop > 0) dy = -Math.min(16, (headB + edge - exFill.y) / 2 + 3);
+    if (dy) {
+      ex.scrollTop += dy;
+      exFill.t = exFillTarget(exFill.y);
+      positionExFill();
+      exFillRaf = requestAnimationFrame(exFillTick);
+    }
+  }
+  function ensureExFill(ex) {
+    if (!exBox) {
+      exBox = document.createElement('div');
+      exBox.className = 'sel-box';
+      exBox.hidden = true;
+      exHandle = document.createElement('button');
+      exHandle.type = 'button';
+      exHandle.className = 'fill-handle';
+      exHandle.tabIndex = -1;
+      exHandle.hidden = true;
+      exHandle.setAttribute('aria-label', '위·아래로 끌어서 채우기');
+      exHandle.addEventListener('mousedown', (e) => e.preventDefault());          // 눌러도 칸의 커서(선택)가 그대로 있게
+      exHandle.addEventListener('pointerdown', (e) => {
+        if (exSel < 0 || !ctx.editable) return;
+        e.preventDefault();
+        exHandle.setPointerCapture(e.pointerId);
+        exFill = { k: exSelK, s: exSel, t: exSel, y: e.clientY };
+        dlg.querySelector('.notice-exch').classList.add('is-filling');
+        positionExFill();
+      });
+      exHandle.addEventListener('pointermove', (e) => {
+        if (!exFill) return;
+        exFill.y = e.clientY;
+        const t = exFillTarget(e.clientY);
+        if (t !== exFill.t) { exFill.t = t; positionExFill(); }
+        if (!exFillRaf) exFillRaf = requestAnimationFrame(exFillTick);
+      });
+      const end = (e) => {
+        if (!exFill) return;
+        const f = exFill;
+        exFill = null;
+        cancelAnimationFrame(exFillRaf);
+        exFillRaf = 0;
+        dlg.querySelector('.notice-exch').classList.remove('is-filling');
+        if (e && e.type === 'pointerup') applyExFill(f);
+        positionExFill();
+      };
+      exHandle.addEventListener('pointerup', end);
+      exHandle.addEventListener('pointercancel', end);
+    }
+    if (exBox.parentNode !== ex) { ex.appendChild(exBox); ex.appendChild(exHandle); }
+  }
+  // 원본 칸의 내용을 지나간 행의 같은 열에 채운다 (원본 아래로 끌면 아래 행들, 위로 끌면 위 행들)
+  function applyExFill(f) {
+    const src = ctx.exchange[f.s];
+    if (!src || f.t === f.s) return;
+    const val = String(src[f.k] || '');
+    const step = f.t > f.s ? 1 : -1;
+    for (let i = f.s + step; step > 0 ? i <= f.t : i >= f.t; i += step) {
+      const r = ctx.exchange[i];
+      if (!r || r[f.k] === val) continue;
+      r[f.k] = val;
+      const ta = dlg.querySelector(`.notice-exch textarea[data-i="${i}"][data-k="${f.k}"]`);
+      if (ta) { ta.value = val; ta.parentNode.dataset.v = val; }
+    }
+    scheduleExchange();
+  }
+
+  // ── 정렬 (관리자): 브랜드 → 잉크명 가나다순 (다른 표의 정렬 버튼과 같은 순서). 빈 행은 맨 뒤 ──
+  const EX_SORT_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/></svg>';
+  let sortMsgTimer = null;
+  function sortExchange() {
+    if (!ctx.editable) return;
+    const S = window.INKSORT || { sortText: (s) => String(s || '').toLowerCase(), compareText: (a, b) => (a < b ? -1 : a > b ? 1 : 0) };
+    const keyed = ctx.exchange.map((r, i) => ({ r, i, blank: isBlank(r), b: S.sortText(r.brand), n: S.sortText(r.name) }));
+    const sorted = keyed.slice().sort((x, y) => {
+      if (x.blank !== y.blank) return x.blank ? 1 : -1;           // 빈 행은 맨 뒤
+      if (!x.b !== !y.b) return x.b ? -1 : 1;                     // 브랜드가 비어 있는 행은 뒤
+      const c = S.compareText(x.b, y.b);
+      if (c) return c;
+      if (!x.n !== !y.n) return x.n ? -1 : 1;
+      return S.compareText(x.n, y.n) || (x.i - y.i);             // 완전히 같으면 지금 순서 유지
+    });
+    const msg = dlg.querySelector('.sort-msg');
+    clearTimeout(sortMsgTimer);
+    if (sorted.every((k, n) => k.i === n)) {
+      msg.textContent = '이미 정렬되어 있습니다.';
+      sortMsgTimer = setTimeout(() => { msg.textContent = ''; }, 2500);
+      return;
+    }
+    msg.textContent = '';
+    ctx.exchange = sorted.map((k) => k.r);
+    hideExPop();
+    renderExchange();
+    scheduleExchange();
+  }
   function syncExPop() {
     if (!exPop) return;
     const b = exPop.querySelector('[data-act="bold"]');
     b.setAttribute('aria-pressed', String(!!(ctx.exchange[exSel] && ctx.exchange[exSel].bold)));
   }
   function positionExPop() {
+    positionExFill();
     if (!exPop) return;
     const ex = dlg.querySelector('.notice-exch');
     const tr = ctx.editable && tab === 'exch' && dlg.open && exSel >= 0 ? ex.querySelector(`tbody tr[data-i="${exSel}"]`) : null;
@@ -261,7 +412,7 @@
     dlg.appendChild(exPop);
     return exPop;
   }
-  function hideExPop() { exSel = -1; if (exPop) exPop.hidden = true; }
+  function hideExPop() { exSel = -1; if (exPop) exPop.hidden = true; positionExFill(); }
 
   // 행 메뉴: 우클릭(폰은 길게 누르기) → 행 삭제
   let exMenu = null;
@@ -328,6 +479,8 @@
         <div class="notice-body"></div>
         <div class="notice-exch" hidden></div>
         <div class="notice-actions">
+          <button class="sort-btn" type="button" data-sort hidden title="브랜드 → 잉크명 가나다순으로 정렬" aria-label="브랜드, 잉크명 가나다순으로 정렬">${EX_SORT_ICON}<span class="lbl">정렬</span></button>
+          <span class="sort-msg" role="status" aria-live="polite"></span>
           <button class="btn btn--primary" type="button" data-ok>확인</button>
         </div>
       </div>`;
@@ -335,6 +488,7 @@
     const q = (s) => dlg.querySelector(s);
 
     q('[data-ok]').addEventListener('click', () => dlg.close());
+    q('[data-sort]').addEventListener('click', sortExchange);
     dlg.addEventListener('close', () => { closeExMenu(); hideExPop(); flushExchange(); if (ctx.onClose) ctx.onClose(); });
     const ex = q('.notice-exch');
     // 교환 표 편집 (관리자): 입력 → 데이터에 반영 + 잠시 뒤 저장, 모두 지운 행은 삭제, Enter 는 아래 행의 같은 열로
@@ -346,6 +500,7 @@
       ctx.exchange[i][t.dataset.k] = t.value;
       t.parentNode.dataset.v = t.value;
       scheduleExchange();
+      positionExFill();      // 칸이 비면 채우기 핸들을 숨기고, 내용이 생기면 보여 줌 (줄 수가 바뀌어 칸 높이가 달라질 수도 있음)
     });
     ex.addEventListener('keydown', (e) => {
       const t = e.target.closest('textarea[data-i]');

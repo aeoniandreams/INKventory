@@ -864,6 +864,8 @@ html[data-layout="normal"] .ink-layout {
 .notice-body s, .notice-editor s, .notice-editor strike { text-decoration: line-through; }
 .notice-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
 .notice-actions { align-items: center; }
+.notice-actions .sort-btn { height: 32px; margin-right: 0; }
+.notice-actions .sort-msg { margin-right: auto; margin-left: 4px; font-size: 12px; color: var(--muted); }   /* 정렬 버튼 오른쪽 안내 (이미 정렬되어 있을 때) — 남는 폭을 차지해 확인 버튼은 오른쪽에 */
 /* 수정창: 위쪽 고정 바 */
 .notice-edit { overflow-y: auto; }
 .notice-bar {
@@ -918,7 +920,7 @@ html[data-layout="normal"] .ink-layout {
 .notice-tab:hover { background: var(--accent-soft); }
 .notice-tab[aria-selected="true"] { background: #dfe7f7; border-color: #dfe7f7; color: var(--accent); }   /* 고른 버튼: 표 제목 행과 같은 색 */
 .notice-dialog.is-exch { width: min(680px, calc(100vw - 24px)); }
-.notice-exch { padding: 14px 16px 4px; overflow-y: auto; min-height: 0; }
+.notice-exch { position: relative; padding: 14px 16px 4px; overflow-y: auto; min-height: 0; }   /* 채우기 핸들·선택 상자의 기준 */
 .notice-exch[hidden] { display: none; }
 .exch-empty { padding: 28px 8px; text-align: center; color: var(--muted); font-size: 13.5px; }
 .exch-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; line-height: 17px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--surface); }
@@ -1166,3 +1168,4 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
 .bell-line { overflow-wrap: anywhere; }
 .bell-date { margin-top: 4px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }   /* 알림이 생긴(= 센) 날짜·시간: 우측 아래 */
 .bell-empty { margin: 0; padding: 14px 10px; text-align: center; color: var(--muted); }
+@media (max-width: 800px) { .bell-menu { font-size: 12px; line-height: 1.65; } }   /* 폰: 안내 카드 글(12px)과 같게 */
