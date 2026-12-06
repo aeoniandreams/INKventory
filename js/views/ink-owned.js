@@ -840,7 +840,7 @@
       const dt = new Date(e.t);
       const p2 = (n) => String(n).padStart(2, '0');
       const when = `${dt.getFullYear()}.${p2(dt.getMonth() + 1)}.${p2(dt.getDate())}. ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;   // 0000.00.00. 00:00
-      return `<li class="bell-item${e.t > seen ? ' is-new' : ''}"><div class="bell-title">판매 완료 :</div>${soldLines(e).map((l) => `<div class="bell-line">${esc(l)}</div>`).join('')}<div class="bell-date">${when}</div></li>`;
+      return `<li class="bell-item${e.t > seen ? ' is-new' : ''}"><div class="bell-title">판매 완료</div>${soldLines(e).map((l) => `<div class="bell-line">${esc(l)}</div>`).join('')}<div class="bell-date">${when}</div></li>`;
     }).join('');
     bellMenu.innerHTML = items ? `<ul class="bell-list">${items}</ul>` : '<p class="bell-empty">새 알림이 없습니다</p>';
     bellMenu.hidden = false;
