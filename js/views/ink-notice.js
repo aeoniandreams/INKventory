@@ -101,25 +101,8 @@
   const EX_ADD_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H7.2l-5.2 2L4 15.8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8v6"/><path d="M10 11h6"/></svg>';
   // 교환 표를 한 번도 저장한 적이 없으면(공개 문서에 exchangeRows 필드가 없으면) 처음 내용으로 보여 주는 목록: 구글 시트 '소분 판매' 탭 오른쪽의 교환 희망 표 (2026-12).
   // 관리자가 교환 표를 고쳐서 저장하면 그때부터는 저장된 목록이 쓰이고, 이 목록은 다시 나오지 않는다 (모두 지우고 저장해도 빈 목록이 그대로 유지됨).
-  const EX_SEED = [
-    { brand: '나가사와 고베', name: '유성의 꿈', note: '' },
-    { brand: '도미넌트 인더스트리 X 컬트펜', name: '새벽', note: '' },
-    { brand: '도미넌트 인더스트리 X 컬트펜', name: '일출', note: '' },
-    { brand: '도미넌트 인더스트리 X 컬트펜', name: '자정', note: '' },
-    { brand: '도미넌트 인더스트리 X 컬트펜', name: '황혼', note: '' },
-    { brand: '세일러 잉크공방', name: '224', note: '' },
-    { brand: '세일러 잉크공방', name: '252', note: '' },
-    { brand: '세일러 잉크공방', name: '273', note: '' },
-    { brand: '윙크', name: '수국', note: '' },
-    { brand: '코바야시 문구관', name: '스루가만의 겨울', note: '' },
-    { brand: '토노 앤 림스 Puddle Story Line', name: '겹쳐지는 한숨 되돌아갈 용기', note: '' },
-    { brand: '토노 앤 림스 Puddle Story Line', name: '시간은 겹쳐지고 그리고 순환한다', note: '' },
-    { brand: '토노 앤 림스 X 타카사키', name: '써머 플라워', note: '' },
-    { brand: '페리스 휠 프레스', name: '리틀 로비니아', note: '' },
-    { brand: '펜토노트', name: '츠레즈레노이로', note: '구매도 가능' },
-    { brand: 'TAG 스테이셔너리', name: '우구이스이로', note: '' },
-    { brand: 'TAG 스테이셔너리', name: '우라하이로', note: '' },
-  ];
+  const EX_SEED = [];     // 2026-12-06: 처음 목록을 비움 (사용자 요청). 예전 시트 목록은 git 기록에 있음
+
 
   function cleanExchange(rows) {
     const str = (v, n) => String(v == null ? '' : v).slice(0, n);
