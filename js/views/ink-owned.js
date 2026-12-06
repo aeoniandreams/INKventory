@@ -16,7 +16,9 @@
 //     { order: ["0","1",...,"n8x2k1ab",...],            ← 행 순서 (행 id 목록)
 //       rows:  { "<행 id>": { brand, name, kind, note, pearl, hasPortions } } }
 //  ② 관리자 전용 문서 inventory/inkPrivate — 읽기·쓰기 모두 관리자만 (일반 모드에서는 아예 불러오지 않음)
-//     { rows: { "<행 id>": { levels:[막대별 잔량], price, portions } } }
+//     { rows: { "<행 id>": { levels:[막대별 잔량], price, portions } },
+//       soldLog: [{ t: 때(ms), i: [{ b: 브랜드, n: 잉크명 }, ...] }, ...]   ← 잉팔잉사 알림(bell): 개수 칸을 비운 잉크 = 판매 완료. 한 번 저장할 때 함께 비운 잉크는 알림 하나로 묶임. 최근 SOLD_MAX 개만
+//       soldSeen: 알림 창을 마지막으로 본 때(ms) }                ← 이보다 새로운 알림이 있으면 bell 에 점
 //   - hasPortions 는 "소분 가능 개수가 적혀 있는지"만 알려 주는 공개 표시. 일반 모드는 이것으로 O 를 그린다.
 //   - 공개 문서에 혹시 level / price / portions 가 들어 있어도 읽을 때 무시한다(비공개 값은 ② 에서만 읽는다).
 //   - 행마다 바뀌지 않는 id 를 가진다. 중간에 행을 끼워 넣어도 다른 행의 데이터는 건드리지 않고 order 만 바뀐다.
@@ -89,7 +91,11 @@
   let loadState = 'idle';       // idle | loading | ready | error
   // 관리자 전용 데이터(잔량·가격·소분 가능 개수): 관리자 모드에서만 불러온다
   let privState = 'idle';       // idle | loading | ready | error
-  let privData = null;          // 관리자 전용 문서 내용 { rows: {...} }
+  let privData = null;          // 관리자 전용 문서 내용 { rows: {...}, soldLog, soldSeen }
+  const SOLD_MAX = 50;          // 판매 완료 알림(묶음)은 최근 50개까지만 보관
+  let soldLog = [];             // 판매 완료 알림 [{ t, i: [{ b, n }] }] (오래된 것이 앞)
+  let soldSeen = 0;             // 알림 창을 마지막으로 연 때(ms)
+  const soldProbe = new Map();  // 이번 저장 묶음에서 개수를 고친 행: id → 고치기 전에 개수가 적혀 있었는지
   let root = null;              // 현재 화면 컨테이너
   // 같은 표 코드를 두 화면이 나눠 쓴다. 'owned' = 보유 잉크(전체), 'trade' = 잉팔잉사(소분 가능이 적힌 행만, 같은 데이터를 그대로 보여 줌)
   let variant = 'owned';
@@ -155,6 +161,7 @@
 
   // ── 저장 ────────────────────────────────
   function queueSave(id, field, value) {
+    if (field === 'portions' && isTrade() && !soldProbe.has(id)) soldProbe.set(id, hasText((data[id] || {}).portions));   // 잉팔잉사에서 개수를 고치기 전 모습 (비웠는지는 저장할 때 최종 모습으로 판단)
     (data[id] = data[id] || {})[field] = value;
     pending.set(id + '|' + field, { id, field, value });
     if (field === 'portions') {   // 개수 자체는 관리자 전용, "적혀 있는지"만 공개 표시(hasPortions)로 함께 저장
@@ -194,6 +201,7 @@
   async function flush() {
     clearTimeout(saveTimer);
     if (saving || !pending.size) return;
+    collectSold();
     saving = true;
     setStatus('saving');
     const batch = [...pending.entries()];
@@ -203,7 +211,10 @@
       const pub = {};
       const priv = {};
       const privDel = {};   // 공개 문서로 옮긴 뒤에 관리자 전용 문서에서 지울 예전 값 (공개 저장이 성공한 다음에만 지움)
+      const privTop = {};   // 관리자 전용 문서의 맨 위 필드 (판매 완료 알림)
       batch.forEach(([, e]) => {
+        if (e.sold) { privTop.soldLog = e.sold; return; }
+        if (e.soldSeen !== undefined) { privTop.soldSeen = e.soldSeen; return; }
         if (e.order) { pub.order = e.order; return; }
         if (e.notice !== undefined) { pub.saleNotice = e.notice; return; }
         if (e.exchange !== undefined) { pub.exchangeRows = e.exchange; return; }
@@ -214,7 +225,7 @@
       });
       const jobs = [];
       if (pub.order || pub.rows || pub.saleNotice !== undefined || pub.exchangeRows !== undefined) jobs.push(setDoc(doc(db, ...DOC_PATH), pub, { merge: true }));
-      if (Object.keys(priv).length) jobs.push(setDoc(doc(db, ...PRIVATE_PATH), { rows: priv }, { merge: true }));
+      if (Object.keys(priv).length || Object.keys(privTop).length) jobs.push(setDoc(doc(db, ...PRIVATE_PATH), Object.assign({}, Object.keys(priv).length ? { rows: priv } : {}, privTop), { merge: true }));
       await INKFB.withTimeout(Promise.all(jobs));          // 네트워크가 멈춰도 "저장 중…" 에서 영영 기다리지 않게 (시간이 지나면 실패로 보고 다시 시도)
       if (Object.keys(privDel).length) await INKFB.withTimeout(setDoc(doc(db, ...PRIVATE_PATH), { rows: privDel }, { merge: true }));
       batch.forEach(([k, e]) => { if (pending.get(k) === e) pending.delete(k); });
@@ -325,6 +336,9 @@
   function dropPrivate() {
     privData = null;
     privState = 'idle';
+    soldLog = [];
+    soldSeen = 0;
+    soldProbe.clear();
     Object.keys(data).forEach((id) => { LEGACY_PRIVATE.forEach((k) => { delete data[id][k]; }); });
     if (root) {   // 화면에 남은 값도 지움
       /* 가격·소분 가능은 공개 데이터라 지울 것이 없음 */
@@ -364,6 +378,8 @@
       const snap = await getDoc(doc(db, ...PRIVATE_PATH));
       privData = snap.exists() ? snap.data() : { rows: {} };
       privState = 'ready';
+      soldLog = cleanSoldLog(privData.soldLog);
+      soldSeen = Number(privData.soldSeen) || 0;
       mergePrivate();
       migratePublicFields();
       if (root) { fillAll(); applyEditable(); }
@@ -700,11 +716,18 @@
 
   let exportTopBtn = null;   // 잉팔잉사 상단 바의 이미지 저장 버튼
   let helpTopBtn = null;     // 잉팔잉사 상단 바의 교환(교환 목록 창) 버튼
+  let bellTopBtn = null;     // 잉팔잉사 상단 바의 판매 완료 알림(bell) 버튼 (관리자 모드만, 교환 버튼 왼쪽)
+  let bellMenu = null;       // 그 버튼을 누르면 열리는 알림 목록
   let searchTopBox = null;   // 보유 잉크 상단 바(데스크톱)의 ink search 칸
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
 
   function teardownBrandDrawer() {
+    closeBell(false);
+    if (bellMenu) bellMenu.remove();
+    bellMenu = null;
+    if (bellTopBtn) bellTopBtn.remove();
+    bellTopBtn = null;
     if (searchTopBox) searchTopBox.remove();
     searchTopBox = null;
     if (exportTopBtn) exportTopBtn.remove();
@@ -720,6 +743,90 @@
     brandToggleBtn = null;
     brandBackdrop = null;
   }
+
+  // ── 판매 완료 알림 (잉팔잉사, 관리자 모드) ──
+  // 잉팔잉사에서 개수 칸을 비우면(= 다 팔림) "판매 완료 : 브랜드 - 잉크명" 알림이 쌓인다. 개수를 고치는 중에 잠깐 비었다가 다시 적힌 경우는 저장할 때의 최종 모습으로 판단해서 알리지 않는다.
+  // 알림은 관리자 전용 문서(soldLog)에 저장돼서 다른 기기에서도 보이고, bell 오른쪽 위 점은 창을 마지막으로 본 때(soldSeen) 이후의 새 알림이 있다는 표시.
+  const BELL_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+
+  function cleanSoldLog(v) {
+    if (!Array.isArray(v)) return [];
+    return v.filter((e) => e && typeof e === 'object' && Number(e.t) > 0 && Array.isArray(e.i) && e.i.length)
+      .map((e) => ({ t: Number(e.t), i: e.i.filter((x) => x && typeof x === 'object').map((x) => ({ b: String(x.b || ''), n: String(x.n || '') })) }))
+      .filter((e) => e.i.length)
+      .slice(-SOLD_MAX);
+  }
+
+  // 저장하기 직전에 호출: 개수가 적혀 있다가 비게 된 잉크를 알림에 추가 (이번 저장에서 함께 비운 잉크들은 알림 하나)
+  function collectSold() {
+    if (!soldProbe.size) return;
+    const items = [];
+    soldProbe.forEach((had, id) => {
+      const d = data[id];
+      if (!had || !d || hasText(d.portions)) return;
+      items.push({ b: cleanBrand(d.brand), n: String(d.name || '').trim() });
+    });
+    soldProbe.clear();
+    if (!items.length) return;
+    soldLog.push({ t: Date.now(), i: items });
+    if (soldLog.length > SOLD_MAX) soldLog = soldLog.slice(-SOLD_MAX);
+    pending.set('@sold', { sold: soldLog.map((e) => ({ t: e.t, i: e.i.map((x) => ({ b: x.b, n: x.n })) })) });
+    updateBell();
+  }
+
+  // 알림 글: 한 개면 "판매 완료 :" 아래 한 줄, 여러 개면 한 줄씩 (줄마다 "브랜드 - 잉크명")
+  const soldLines = (e) => e.i.map((x) => [x.b, x.n].filter(Boolean).join(' - ') || '(이름 없음)');
+  const hasNewSold = () => soldLog.some((e) => e.t > soldSeen);
+
+  function updateBell() {
+    if (!bellTopBtn) return;
+    const fresh = canEdit() && hasNewSold();
+    const dot = bellTopBtn.querySelector('.bell-dot');
+    if (dot) dot.hidden = !fresh;
+    bellTopBtn.title = fresh ? '새 판매 완료 알림이 있습니다' : '판매 완료 알림';
+    bellTopBtn.setAttribute('aria-label', fresh ? '판매 완료 알림 (새 알림 있음)' : '판매 완료 알림');
+  }
+
+  function placeBell() {
+    if (!bellMenu || !bellTopBtn) return;
+    const r = bellTopBtn.getBoundingClientRect();
+    const w = bellMenu.offsetWidth;
+    bellMenu.style.top = (r.bottom + 6) + 'px';
+    bellMenu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  }
+
+  function openBell() {
+    if (!bellMenu || !bellTopBtn || !canEdit()) return;
+    const seen = soldSeen;
+    const items = soldLog.slice().reverse().map((e) => {
+      const dt = new Date(e.t);
+      return `<li class="bell-item${e.t > seen ? ' is-new' : ''}"><div class="bell-txt"><div>판매 완료 :</div>${soldLines(e).map((l) => `<div>${esc(l)}</div>`).join('')}</div><span class="bell-date">${dt.getMonth() + 1}/${dt.getDate()}</span></li>`;
+    }).join('');
+    bellMenu.innerHTML = items ? `<ul class="bell-list">${items}</ul>` : '<p class="bell-empty">새 알림이 없습니다</p>';
+    bellMenu.hidden = false;
+    bellTopBtn.setAttribute('aria-expanded', 'true');
+    placeBell();
+    if (hasNewSold()) {   // 창을 열면 본 것으로 치고 점을 끈다 (다른 기기에서도 같이 꺼지도록 저장)
+      soldSeen = Math.max(...soldLog.map((e) => e.t));
+      pending.set('@soldSeen', { soldSeen });
+      setStatus('saving');
+      scheduleFlush(0);
+      updateBell();
+    }
+  }
+
+  function closeBell(focusBtn) {
+    if (!bellMenu || bellMenu.hidden) return;
+    bellMenu.hidden = true;
+    if (bellTopBtn) { bellTopBtn.setAttribute('aria-expanded', 'false'); if (focusBtn) bellTopBtn.focus(); }
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!bellMenu || bellMenu.hidden || bellMenu.contains(e.target) || (bellTopBtn && bellTopBtn.contains(e.target))) return;
+    closeBell(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bellMenu && !bellMenu.hidden) { e.preventDefault(); closeBell(true); } });
+  window.addEventListener('resize', () => closeBell(false));
 
   // ── ink search 칸 (알약 모양): 데스크톱은 상단 바, 폰은 브랜드 사이드바 맨 위. 두 칸은 같은 글을 보여 준다 ──
   const SEARCH_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>';
@@ -762,6 +869,22 @@
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
     if (isTrade()) {                       // 잉팔잉사에는 브랜드 목록이 없다. 상단 바 오른쪽에 교환(⟳) 버튼, 관리자 모드에서는 그 오른쪽에 이미지 저장 버튼
+      bellTopBtn = document.createElement('button');
+      bellTopBtn.className = 'icon-btn bell-btn';
+      bellTopBtn.type = 'button';
+      bellTopBtn.hidden = true;
+      bellTopBtn.setAttribute('aria-haspopup', 'true');
+      bellTopBtn.setAttribute('aria-expanded', 'false');
+      bellTopBtn.innerHTML = BELL_ICON + '<span class="bell-dot" hidden></span>';
+      bellTopBtn.addEventListener('click', () => { if (bellMenu && !bellMenu.hidden) closeBell(true); else openBell(); });
+      topbar.appendChild(bellTopBtn);
+      bellMenu = document.createElement('div');
+      bellMenu.className = 'bell-menu';
+      bellMenu.hidden = true;
+      bellMenu.setAttribute('role', 'region');
+      bellMenu.setAttribute('aria-label', '판매 완료 알림');
+      document.body.appendChild(bellMenu);
+      updateBell();
       helpTopBtn = document.createElement('button');
       helpTopBtn.className = 'icon-btn';
       helpTopBtn.type = 'button';
@@ -1356,6 +1479,9 @@
     if (sortTopBtn) sortTopBtn.hidden = !edit;          // 정렬은 관리자 모드에서만 (상단 바)
     if (foldTopBtn) foldTopBtn.hidden = !isAdminMode();   // 접은글 버튼도 관리자 모드에서만
     if (exportTopBtn) exportTopBtn.hidden = !edit;
+    if (bellTopBtn) bellTopBtn.hidden = !edit;          // 판매 완료 알림(bell)도 관리자 모드에서만
+    if (!edit) closeBell(false);
+    updateBell();
     if (isTrade() && window.INKNOTICE) { window.INKNOTICE.setEditable(noticeEditable()); renderInfoCard(); }   // 교환 표 편집·안내 수정(연필)은 관리자 모드에서만
     if (zoomRefresh) zoomRefresh();                      // 배치가 바뀌면 확대·축소 범위도 다시 계산
     if (barFit) barFit();                                // 잔량 막대 길이도 다시 맞춤

@@ -1149,3 +1149,19 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
   html[data-layout="admin"] .main--table:not(.is-trade):not(.is-wish) .table-area { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
   .row-add { display: none; }
 }
+
+/* 판매 완료 알림 (잉팔잉사 상단 바 bell, 관리자 모드): 새 알림이 있으면 아이콘 오른쪽 위에 점, 누르면 목록 */
+.bell-btn { position: relative; }
+.bell-dot { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--surface); }
+.bell-dot[hidden] { display: none; }
+.bell-menu {
+  position: fixed; z-index: 40; width: 300px; max-width: calc(100vw - 16px); max-height: min(60vh, 420px); overflow-y: auto; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 36, .14); font-size: 14px;
+}
+.bell-menu[hidden] { display: none; }
+.bell-list { margin: 0; padding: 0; list-style: none; }
+.bell-item { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 6px; }
+.bell-item.is-new { background: var(--accent-soft); }
+.bell-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.bell-date { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bell-empty { margin: 0; padding: 14px 10px; text-align: center; color: var(--muted); }
