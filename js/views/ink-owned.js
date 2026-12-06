@@ -17,7 +17,7 @@
 //       rows:  { "<행 id>": { brand, name, kind, note, pearl, hasPortions } } }
 //  ② 관리자 전용 문서 inventory/inkPrivate — 읽기·쓰기 모두 관리자만 (일반 모드에서는 아예 불러오지 않음)
 //     { rows: { "<행 id>": { levels:[막대별 잔량], price, portions } },
-//       soldLog: [{ t: 때(ms), i: [{ b: 브랜드, n: 잉크명 }, ...] }, ...]   ← 잉팔잉사 알림(bell): 개수 칸을 비운 잉크 = 판매 완료. 한 번 저장할 때 함께 비운 잉크는 알림 하나로 묶임. 최근 SOLD_MAX 개만
+//       soldLog: [{ t: 때(ms), i: [{ b: 브랜드, n: 잉크명 }, ...] }, ...]   ← 잉팔잉사 알림(bell): 개수 칸을 비운 잉크 = 판매 완료. 새로고침·화면 이동·탭 전환 때 그 사이에 비운 잉크를 세어 알림 하나로 묶음. 5일이 지난 알림은 지움
 //       soldSeen: 알림 창을 마지막으로 본 때(ms) }                ← 이보다 새로운 알림이 있으면 bell 에 점
 //   - hasPortions 는 "소분 가능 개수가 적혀 있는지"만 알려 주는 공개 표시. 일반 모드는 이것으로 O 를 그린다.
 //   - 공개 문서에 혹시 level / price / portions 가 들어 있어도 읽을 때 무시한다(비공개 값은 ② 에서만 읽는다).
@@ -92,10 +92,13 @@
   // 관리자 전용 데이터(잔량·가격·소분 가능 개수): 관리자 모드에서만 불러온다
   let privState = 'idle';       // idle | loading | ready | error
   let privData = null;          // 관리자 전용 문서 내용 { rows: {...}, soldLog, soldSeen }
-  const SOLD_MAX = 50;          // 판매 완료 알림(묶음)은 최근 50개까지만 보관
+  const SOLD_MAX = 50;          // 판매 완료 알림(묶음) 개수 상한 (안전장치)
+  const SOLD_KEEP_MS = 5 * 86400000;   // 알림은 5일 동안만 보관
+  const SOLD_LS = 'inkventory.soldPending';   // 아직 서버에 저장되지 않은 알림의 보관 (새로고침 중에 저장이 끊겨도 다음에 들어와서 저장)
   let soldLog = [];             // 판매 완료 알림 [{ t, i: [{ b, n }] }] (오래된 것이 앞)
   let soldSeen = 0;             // 알림 창을 마지막으로 연 때(ms)
-  const soldProbe = new Map();  // 이번 저장 묶음에서 개수를 고친 행: id → 고치기 전에 개수가 적혀 있었는지
+  let soldNew = [];             // 아직 서버에 저장되지 않은 알림 묶음
+  const soldProbe = new Map();  // 이번 방문(마지막 세기 이후)에 개수를 고친 행: id → 고치기 전에 개수가 적혀 있었는지
   let root = null;              // 현재 화면 컨테이너
   // 같은 표 코드를 두 화면이 나눠 쓴다. 'owned' = 보유 잉크(전체), 'trade' = 잉팔잉사(소분 가능이 적힌 행만, 같은 데이터를 그대로 보여 줌)
   let variant = 'owned';
@@ -201,19 +204,18 @@
   async function flush() {
     clearTimeout(saveTimer);
     if (saving || !pending.size) return;
-    collectSold();
     saving = true;
     setStatus('saving');
     const batch = [...pending.entries()];
     try {
-      const { db, doc, setDoc, deleteField } = await INKFB.withTimeout(INKFB.db());
+      const { db, doc, getDoc, setDoc, deleteField } = await INKFB.withTimeout(INKFB.db());
       // 공개 문서와 관리자 전용 문서로 나눠서 저장
       const pub = {};
       const priv = {};
       const privDel = {};   // 공개 문서로 옮긴 뒤에 관리자 전용 문서에서 지울 예전 값 (공개 저장이 성공한 다음에만 지움)
       const privTop = {};   // 관리자 전용 문서의 맨 위 필드 (판매 완료 알림)
       batch.forEach(([, e]) => {
-        if (e.sold) { privTop.soldLog = e.sold; return; }
+        if (e.sold) return;   // 판매 완료 알림은 아래에서 서버의 최신 목록과 합쳐서 저장
         if (e.soldSeen !== undefined) { privTop.soldSeen = e.soldSeen; return; }
         if (e.order) { pub.order = e.order; return; }
         if (e.notice !== undefined) { pub.saleNotice = e.notice; return; }
@@ -223,11 +225,25 @@
         const target = PRIVATE_FIELDS.includes(e.field) ? priv : (pub.rows = pub.rows || {});
         (target[e.id] = target[e.id] || {})[e.field] = e.value;
       });
+      let soldSent = null;
+      if (batch.some(([, e]) => e.sold)) {   // 서버의 최신 알림 목록과 합쳐서 저장 (다른 기기에서 쌓은 알림을 덮어쓰지 않게)
+        const sentNew = soldNew.slice();
+        const snap = await INKFB.withTimeout(getDoc(doc(db, ...PRIVATE_PATH)));
+        const merged = mergeSold(snap.exists() ? cleanSoldLog(snap.data().soldLog) : [], sentNew);
+        privTop.soldLog = merged;
+        soldSent = { merged, ts: sentNew.map((g) => g.t) };
+      }
       const jobs = [];
       if (pub.order || pub.rows || pub.saleNotice !== undefined || pub.exchangeRows !== undefined) jobs.push(setDoc(doc(db, ...DOC_PATH), pub, { merge: true }));
       if (Object.keys(priv).length || Object.keys(privTop).length) jobs.push(setDoc(doc(db, ...PRIVATE_PATH), Object.assign({}, Object.keys(priv).length ? { rows: priv } : {}, privTop), { merge: true }));
       await INKFB.withTimeout(Promise.all(jobs));          // 네트워크가 멈춰도 "저장 중…" 에서 영영 기다리지 않게 (시간이 지나면 실패로 보고 다시 시도)
       if (Object.keys(privDel).length) await INKFB.withTimeout(setDoc(doc(db, ...PRIVATE_PATH), { rows: privDel }, { merge: true }));
+      if (soldSent) {
+        soldNew = soldNew.filter((g) => !soldSent.ts.includes(g.t));
+        soldLsWrite(soldNew);
+        soldLog = mergeSold(soldSent.merged, soldNew);
+        updateBell();
+      }
       batch.forEach(([k, e]) => { if (pending.get(k) === e) pending.delete(k); });
       saving = false;
       saveCache();   // 다음에 들어올 때 바로 보여 줄 최신 내용을 보관
@@ -338,6 +354,7 @@
     privState = 'idle';
     soldLog = [];
     soldSeen = 0;
+    soldNew = [];
     soldProbe.clear();
     Object.keys(data).forEach((id) => { LEGACY_PRIVATE.forEach((k) => { delete data[id][k]; }); });
     if (root) {   // 화면에 남은 값도 지움
@@ -380,6 +397,8 @@
       privState = 'ready';
       soldLog = cleanSoldLog(privData.soldLog);
       soldSeen = Number(privData.soldSeen) || 0;
+      soldNew = soldLsRead();   // 지난번에 저장이 끝나기 전에 닫혔다면 여기서 이어서 저장
+      if (soldNew.length) { soldLog = mergeSold(soldLog, soldNew); pending.set('@sold', { sold: true }); setStatus('saving'); scheduleFlush(0); }
       mergePrivate();
       migratePublicFields();
       if (root) { fillAll(); applyEditable(); }
@@ -749,16 +768,29 @@
   // 알림은 관리자 전용 문서(soldLog)에 저장돼서 다른 기기에서도 보이고, bell 오른쪽 위 점은 창을 마지막으로 본 때(soldSeen) 이후의 새 알림이 있다는 표시.
   const BELL_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
 
+  const soldLsRead = () => { try { return cleanSoldLog(JSON.parse(localStorage.getItem(SOLD_LS) || '[]')); } catch (err) { return []; } };
+  const soldLsWrite = (arr) => { try { if (arr.length) localStorage.setItem(SOLD_LS, JSON.stringify(arr)); else localStorage.removeItem(SOLD_LS); } catch (err) { /* 무시 */ } };
+
+  // 서버·보관본에서 읽은 알림 정리: 모양이 맞는 것만, 5일이 지난 것은 버림, 오래된 것이 앞
   function cleanSoldLog(v) {
     if (!Array.isArray(v)) return [];
-    return v.filter((e) => e && typeof e === 'object' && Number(e.t) > 0 && Array.isArray(e.i) && e.i.length)
+    const from = Date.now() - SOLD_KEEP_MS;
+    return v.filter((e) => e && typeof e === 'object' && Number(e.t) >= from && Array.isArray(e.i) && e.i.length)
       .map((e) => ({ t: Number(e.t), i: e.i.filter((x) => x && typeof x === 'object').map((x) => ({ b: String(x.b || ''), n: String(x.n || '') })) }))
       .filter((e) => e.i.length)
+      .sort((x, y) => x.t - y.t)
       .slice(-SOLD_MAX);
   }
 
-  // 저장하기 직전에 호출: 개수가 적혀 있다가 비게 된 잉크를 알림에 추가 (이번 저장에서 함께 비운 잉크들은 알림 하나)
-  function collectSold() {
+  function mergeSold(a, b) {
+    const m = new Map();
+    [...a, ...b].forEach((g) => { if (g && g.t) m.set(g.t, g); });
+    return cleanSoldLog([...m.values()]);
+  }
+
+  // 비운 잉크 세기: 새로고침·다른 화면으로 이동·탭/앱 전환 때 부른다. 마지막으로 센 뒤로 개수가 적혀 있다가 비게 된 잉크(고치는 도중에 잠깐 비웠다가 다시 적은 것은 제외)가
+  // 하나라도 있으면 알림 하나로 묶어 저장하고, 없으면 아무것도 넣지 않는다.
+  function finalizeSold() {
     if (!soldProbe.size) return;
     const items = [];
     soldProbe.forEach((had, id) => {
@@ -768,11 +800,16 @@
     });
     soldProbe.clear();
     if (!items.length) return;
-    soldLog.push({ t: Date.now(), i: items });
-    if (soldLog.length > SOLD_MAX) soldLog = soldLog.slice(-SOLD_MAX);
-    pending.set('@sold', { sold: soldLog.map((e) => ({ t: e.t, i: e.i.map((x) => ({ b: x.b, n: x.n })) })) });
+    const g = { t: Date.now(), i: items };
+    soldNew.push(g);
+    soldLsWrite(soldNew);                      // 저장이 끝나기 전에 페이지가 닫혀도 다음에 들어오면 이어서 저장
+    soldLog = mergeSold(soldLog, [g]);
+    pending.set('@sold', { sold: true });
     updateBell();
+    flush();
   }
+  window.addEventListener('pagehide', finalizeSold);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') finalizeSold(); });
 
   // 알림 글: 한 개면 "판매 완료 :" 아래 한 줄, 여러 개면 한 줄씩 (줄마다 "브랜드 - 잉크명")
   const soldLines = (e) => e.i.map((x) => [x.b, x.n].filter(Boolean).join(' - ') || '(이름 없음)');
@@ -798,9 +835,12 @@
   function openBell() {
     if (!bellMenu || !bellTopBtn || !canEdit()) return;
     const seen = soldSeen;
-    const items = soldLog.slice().reverse().map((e) => {
+    const from = Date.now() - SOLD_KEEP_MS;
+    const items = soldLog.filter((e) => e.t >= from).reverse().map((e) => {
       const dt = new Date(e.t);
-      return `<li class="bell-item${e.t > seen ? ' is-new' : ''}"><div class="bell-txt"><div>판매 완료 :</div>${soldLines(e).map((l) => `<div>${esc(l)}</div>`).join('')}</div><span class="bell-date">${dt.getMonth() + 1}/${dt.getDate()}</span></li>`;
+      const p2 = (n) => String(n).padStart(2, '0');
+      const when = `${dt.getFullYear()}.${p2(dt.getMonth() + 1)}.${p2(dt.getDate())}. ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;   // 0000.00.00. 00:00
+      return `<li class="bell-item${e.t > seen ? ' is-new' : ''}"><div class="bell-title">판매 완료 :</div>${soldLines(e).map((l) => `<div class="bell-line">${esc(l)}</div>`).join('')}<div class="bell-date">${when}</div></li>`;
     }).join('');
     bellMenu.innerHTML = items ? `<ul class="bell-list">${items}</ul>` : '<p class="bell-empty">새 알림이 없습니다</p>';
     bellMenu.hidden = false;
@@ -2654,6 +2694,7 @@
   }
 
   function unmount() {
+    finalizeSold();   // 다른 화면으로 가기 전에 비운 잉크 세기
     if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.unmount();
     etcMounted = false;
     teardownBrandDrawer();
