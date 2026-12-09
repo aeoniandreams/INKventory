@@ -1191,7 +1191,10 @@ function createListView(cfg) {
     if (isAdminMode()) {
       INKFB.db().catch(() => {});
       if (cfg.publicDoc && !fresh) { if (loadState !== 'loading') loadState = 'idle'; load(); }   // 일반 모드로 열어 둔 위시: 관리자로 최신 내용을 다시 받아야 고칠 수 있음
-    } else { fresh = false; }
+    } else {
+      fresh = false;
+      if (loadState === 'error') { loadState = 'idle'; load(); }       // 관리자로 시작했다가 로그인이 풀려 있어 못 받았으면 일반 모드(공개 읽기)로 다시 받음
+    }
     applyEditable();
   };
   const syncZoom = () => { if (zoomRefresh) zoomRefresh(); };   // [기타] 표: 잉팔잉사 표의 배율이 바뀌었을 때 (ink-owned.js 가 부름)

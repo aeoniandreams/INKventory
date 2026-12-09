@@ -206,7 +206,7 @@
   };
   try { sessionStorage.removeItem('inkventory.signedin'); } catch (e) {}   // 예전 방식(이 탭에서만 기억)의 흔적
 
-  let isAdmin = false;
+  let isAdmin = loginStore.valid();   // 이 기기에서 관리자로 접속한 지 LOGIN_DAYS 일이 안 됐으면 로그인 확인이 끝나기 전에도 관리자 모드로 시작한다 (확인 결과 아니면 일반 모드로 돌아감). 수정은 관리자로 불러온 데이터가 와야 열린다.
   let fb = null; // 로드된 Firebase SDK
 
   // 화면 배치(layout)는 일반/관리자 모드에 따라 다르다(표의 열 구성 등). 새로고침해도 관리자 배치가 깜빡이지 않도록,
@@ -359,7 +359,7 @@
         const res = await fb.getRedirectResult(fb.auth);
         if (res && res.user) { openAuth(); await checkSignedIn(res.user); if (authError.hidden) return; }
       } catch (e) { /* 무시: 일반 모드 유지 */ }
-    }).catch(() => { authResolved = true; applyMode(); }); // 로그인 확인에 실패하면 일반 배치로
+    }).catch(() => { authResolved = true; isAdmin = false; applyMode(); }); // 로그인 확인에 실패하면 일반 모드로
   }
 
   // ── 라우팅 (해시) ───────────────────────

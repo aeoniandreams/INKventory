@@ -410,6 +410,7 @@
       migratePublicFields();
       if (root) { fillAll(); applyEditable(); }
     } catch (err) {
+      if ((err && err.code === 'not-signed-in') || !isAdminMode()) { privState = 'idle'; return; }   // 관리자로 시작했지만 실제로는 로그인이 풀려 있음: 곧 일반 모드로 바뀌므로 오류를 띄우지 않는다
       privState = 'error';
       showNotice('관리자 전용 데이터(잔량·가격·소분 가능)를 불러오지 못했습니다. 새로고침해 주세요.');
     }

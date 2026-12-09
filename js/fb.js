@@ -11,6 +11,8 @@
   const modules = {};
   const load = (name) => (modules[name] = modules[name] || import(BASE + name + '.js'));
 
+  const hinted = () => { try { const t = Number(localStorage.getItem('inkventory.admin.since')); return t > 0 && Date.now() - t < 7 * 86400000; } catch (e) { return false; } };   // 7 = js/app.js 의 LOGIN_DAYS
+
   let appP = null;
   let authP = null;
   let dbP = null;
@@ -48,6 +50,14 @@
         // 연결이 막히면 자동으로 롱폴링으로 바꾸도록 한다. (이미 만들어진 뒤라 설정이 안 먹으면 기본 설정 그대로)
         let fs;
         try { fs = m.initializeFirestore(a, { experimentalAutoDetectLongPolling: true }); } catch (e) { fs = m.getFirestore(a); }
+        // 이 기기에서 관리자로 로그인해 둔 상태(js/app.js 의 HINT_KEY)면 화면이 처음부터 관리자 모드로 시작하고 관리자 전용 데이터를 바로 요청한다.
+        // 그 요청이 로그인 정보가 복원되기 전에 나가 권한 오류가 나지 않도록, 로그인 확인이 끝날 때까지 기다린다. 로그인이 안 되어 있으면 { code: 'not-signed-in' } 로 실패.
+        if (hinted()) {
+          const { auth: au, onAuthStateChanged } = await auth();
+          if (typeof au.authStateReady === 'function') await au.authStateReady();
+          else await new Promise((res) => { const off = onAuthStateChanged(au, () => { off(); res(); }); });
+          if (!au.currentUser) throw { code: 'not-signed-in' };
+        }
         return { db: fs, ...m };
       })();
       dbP.catch(() => { dbP = null; });
