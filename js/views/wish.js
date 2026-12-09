@@ -361,12 +361,12 @@ function createListView(cfg) {
     const bar = document.querySelector('.topbar');
     if (!bar || cfg.noSort) return;          // 정렬 버튼을 쓰지 않는 표(잉팔잉사의 기타)
     sortTopBtn = document.createElement('button');
-    sortTopBtn.className = 'sort-btn';
+    sortTopBtn.className = 'icon-btn sort-btn';     // 알림 버튼과 같은 모양 (박스·배경 없이 아이콘만)
     sortTopBtn.type = 'button';
     sortTopBtn.hidden = !canEdit();
     sortTopBtn.title = cfg.sortTitle;
     sortTopBtn.setAttribute('aria-label', cfg.sortTitle);
-    sortTopBtn.innerHTML = SORT_ICON + '<span class="lbl">정렬</span>';
+    sortTopBtn.innerHTML = SORT_ICON.replace('width="15" height="15"', 'width="20" height="20"');
     sortTopBtn.addEventListener('click', sortRows);
     bar.appendChild(sortTopBtn);
   }

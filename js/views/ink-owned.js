@@ -957,8 +957,7 @@
       topbar.appendChild(exportTopBtn);
       return;
     }
-    // 보유 잉크: 상단 바는 [제목][저장됨 문구] … [ink search(데스크톱)][접은글][정렬][브랜드 사이드바 버튼(폰)] (만드는 순서가 곧 늘어서는 순서). 저장됨 문구는 제목 바로 오른쪽.
-    createBell(topbar);
+    // 보유 잉크: 상단 바는 [제목][저장됨 문구] … [ink search(데스크톱)][접은글][알림][정렬][브랜드 사이드바 버튼(폰)] (만드는 순서가 곧 늘어서는 순서). 저장됨 문구는 제목 바로 오른쪽.
     searchTopBox = makeSearchBox();
     topbar.appendChild(searchTopBox);
     foldTopBtn = document.createElement('button');
@@ -970,13 +969,14 @@
     foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">' + (foldOpen ? '비고' : '소분 여부') + '</span>';
     foldTopBtn.addEventListener('click', () => setFold(!foldOpen));
     topbar.appendChild(foldTopBtn);
+    createBell(topbar);                    // 알림 버튼은 정렬 버튼 바로 왼쪽
     sortTopBtn = document.createElement('button');
-    sortTopBtn.className = 'sort-btn';
+    sortTopBtn.className = 'icon-btn sort-btn';     // 알림 버튼과 같은 모양 (박스·배경 없이 아이콘만)
     sortTopBtn.type = 'button';
     sortTopBtn.hidden = true;
     sortTopBtn.title = '브랜드 → 잉크명 가나다순으로 정렬';
     sortTopBtn.setAttribute('aria-label', '브랜드, 잉크명 가나다순으로 정렬');
-    sortTopBtn.innerHTML = SORT_ICON + '<span class="lbl">정렬</span>';
+    sortTopBtn.innerHTML = SORT_ICON.replace('width="15" height="15"', 'width="20" height="20"');
     sortTopBtn.addEventListener('click', sortRows);
     topbar.appendChild(sortTopBtn);
     brandToggleBtn = document.createElement('button');
