@@ -4,7 +4,9 @@
   // 사이드바 카테고리 구조. 새 카테고리는 여기에만 추가하면 된다.
   const NAV = [
     {
-      id: 'own', label: 'OWN', icon: 'img/home/ink.png',
+      // OWN 아이콘: Lucide "archive" (lucide.dev, ISC 라이선스). 예전 이미지 img/home/ink.png 는 더 이상 쓰지 않는다.
+      id: 'own', label: 'OWN',
+      iconSvg: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
       items: [
         { id: 'ink-owned', label: '잉크' },       // 보유 잉크
         { id: 'pen-owned', label: '만년필' },     // 보유 만년필
