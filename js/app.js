@@ -52,6 +52,8 @@
   const toggleBtn = $('#sidebarToggle');
   const collapseBtn = $('#sidebarCollapse');   // 사이드바 안의 닫기 아이콘 (없어도 앱은 동작)
   const backdrop = $('#backdrop');
+  const ckMode = $('#ckMode');       // 사이드바의 CHECKLIST MODE 줄 (관리자 모드에서만 보임. js/checklist.js)
+  const ckSwitch = $('#ckSwitch');
 
   // 카테고리별 화면 모듈 (js/views/*.js 가 등록). 등록 안 된 항목은 "준비 중" 화면.
   const VIEWS = window.INKVENTORY_VIEWS || {};
@@ -66,7 +68,12 @@
 
   // ── 네비게이션 렌더 ─────────────────────
   // 지금 모드에서 보여 줄 1차 카테고리 (adminOnly 는 관리자 모드에서만)
-  const visibleNav = () => NAV.filter((g) => !g.adminOnly || isAdmin);
+  // CHECKLIST MODE(관리자 전용, js/checklist.js)가 켜져 있으면 OWN 의 잉크와 SELL 의 잉팔잉사 화면만 남는다 (사이드바·시작 화면·주소 모두)
+  const ckOn = () => !!(window.INKCHECK && window.INKCHECK.on());
+  const ckGroupOk = (g) => g.id === 'own' || g.id === 'sale';
+  const ckItemOk = (g, i) => ckGroupOk(g) && (g.id !== 'own' || i.id === 'ink-owned');
+  const navItems = (g) => (ckOn() ? g.items.filter((i) => ckItemOk(g, i)) : g.items);
+  const visibleNav = () => NAV.filter((g) => (!g.adminOnly || isAdmin) && (!ckOn() || ckGroupOk(g)));
 
   function renderNav() {
     nav.innerHTML = visibleNav().map((g) => {
@@ -90,7 +97,7 @@
           </button>
           <div class="nav__list-wrap">
             <ul class="nav__list" id="list-${g.id}">
-              ${g.items.map((i) => `<li><a class="nav__link" href="#/${i.id}" data-id="${i.id}">${i.label}</a></li>`).join('')}
+              ${navItems(g).map((i) => `<li><a class="nav__link" href="#/${i.id}" data-id="${i.id}">${i.label}</a></li>`).join('')}
             </ul>
           </div>
         </section>`;
@@ -218,6 +225,9 @@
 
   function applyMode() {
     document.documentElement.dataset.mode = isAdmin ? 'admin' : 'normal';
+    ckMode.hidden = !isAdmin;   // CHECKLIST MODE 는 관리자 모드에서만 보인다 (일반 모드에서는 있는지도 알 수 없음)
+    if (window.INKCHECK) window.INKCHECK.refresh();
+    ckSwitch.setAttribute('aria-checked', String(!!window.INKCHECK && window.INKCHECK.on()));
     document.documentElement.dataset.layout = (isAdmin || (hintAtStart && !authResolved)) ? 'admin' : 'normal';
     modeTag.hidden = !isAdmin;
     logoutBtn.hidden = !isAdmin;
@@ -236,6 +246,21 @@
     const found = findItem(id);
     markCurrent(id);
     if (!found || found.group.adminOnly) render();
+  }
+
+  // CHECKLIST MODE 를 켜거나 끄면: 사이드바 목록 다시 그리기, 쓰지 않는 화면에 있으면 보유 잉크로, 시작 화면이면 다시 그리기 (표 화면은 ink-owned.js 가 알아서 바뀜)
+  ckSwitch.addEventListener('click', () => { if (window.INKCHECK) window.INKCHECK.set(!window.INKCHECK.flag()); });
+  if (window.INKCHECK) {
+    window.INKCHECK.subscribe((now) => {
+      ckSwitch.setAttribute('aria-checked', String(now));
+      if (!appStarted) return;
+      renderNav();
+      const id = location.hash.replace(/^#\/?/, '');
+      const found = findItem(id);
+      if (found && now && !ckItemOk(found.group, found.item)) { location.hash = '#/ink-owned'; return; }
+      markCurrent(id);
+      if (!found) render();
+    });
   }
 
   // 일반 방문자는 로그인 SDK 를 받지 않도록, 로그인이 필요할 때만 불러온다. (js/fb.js)
@@ -391,7 +416,7 @@
     return `<div class="cat" data-id="${g.id}" data-has-sub>
       <button class="cat__tile cat__toggle" type="button" aria-expanded="false" aria-controls="${sid}" aria-label="${name} 펼치기">${img}</button>
       <button class="cat__title cat__toggle" type="button" aria-expanded="false" aria-controls="${sid}"><span>${name}</span></button>
-      <div class="cat__sub-wrap"><ul class="cat__sub" id="${sid}">${g.items.map((i) => `<li><a href="#/${i.id}">${i.label}</a></li>`).join('')}</ul></div>
+      <div class="cat__sub-wrap"><ul class="cat__sub" id="${sid}">${navItems(g).map((i) => `<li><a href="#/${i.id}">${i.label}</a></li>`).join('')}</ul></div>
     </div>`;
   }
 
@@ -399,6 +424,9 @@
     const id = location.hash.replace(/^#\/?/, '');
     if (ROUTE_ALIAS[id]) { location.replace('#/' + ROUTE_ALIAS[id]); return; }   // 예전 주소 → 새 주소
     const found = findItem(id);
+
+    // CHECKLIST MODE 에서 쓰지 않는 화면(만년필·WISH·ARRIVALS)으로 들어오면 보유 잉크 화면으로
+    if (found && ckOn() && !ckItemOk(found.group, found.item)) { location.replace('#/ink-owned'); return; }
 
     // 관리자 전용 화면(ARRIVALS): 일반 모드면 시작 화면으로 돌려보낸다. 단, 관리자로 로그인해 둔 탭을 새로고침한 직후에는
     // 로그인 확인이 끝날 때까지 기다린다(끝나면 applyMode 가 다시 그린다).

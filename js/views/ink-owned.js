@@ -48,22 +48,27 @@
     { key: 'canPortion', label: '소분 가능', width: 84, toggle: true },              // 알약 모양 스위치 (켜짐 = 소분 가능). 글자 칸이 아니라서 공개 문서의 canPortion(true/false)로 저장
     { key: 'portions', label: '잉팔잉사 (5ml)', width: 67, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
     { key: 'price',    label: '가격',            width: 64, max: 50, lockable: true },      // 숫자 네 자리가 딱 맞는 너비
+    { key: 'check',    label: 'CHECK',           width: 84, checkbox: true },             // CHECKLIST MODE(관리자 전용)에서만 보이는 열: 체크박스. 열 이름은 관리자가 고칠 수 있다 (ckName)
   ];
+  // CHECKLIST MODE 가 켜지면 이 열만 보인다 (잉팔잉사에는 소분 가능 열이 없다). 나머지 열 숨기기는 CSS html[data-checklist]
+  const CK_COLS = ['brand', 'name', 'swatch', 'canPortion', 'check'];
+  const ckOn = () => !!(window.INKCHECK && window.INKCHECK.on());
   const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
   const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
   const FOLD_HIDDEN_OPEN = ['note'];
   let foldOpen = true;          // 접은글: true = 소분 가능·잉팔잉사·가격 열 보임 (화면에 들어올 때마다 이 상태로 시작), false = 비고 열 보임
-  const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) ? 0 : c.width), 0);
+  const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) || c.key === 'check' ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
   const BAR_MIN_DESKTOP = 140; // 데스크톱 관리자 배치: 브랜드 열을 40px 넓힌 만큼 잔량 열이 좁아져 막대 최소 길이도 40px 줄임
   const MAX_BARS = 6;         // 한 칸에 둘 수 있는 막대(병) 수의 안전 상한. 보통은 3개 이내
   // 일반 모드 배치: 가격 열은 없애고, 잔량 열은 내용 없이 펄 칸 색으로 채운다. 소분 가능 열은 좁게(O 표시만). (CSS html[data-layout="normal"])
-  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
+  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' || c.key === 'check' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
-  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
-  const adminW = () => (variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면 달라짐)
+  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
+  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !(c.key === 'canPortion' && variant === 'trade') ? c.width : 0), 0);   // CHECKLIST MODE 의 표 너비
+  const adminW = () => (ckOn() ? ckW() : variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면, 또는 CHECKLIST MODE 를 켜면 달라짐)
   const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'canPortion' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
   const NORMAL_TRADE_W = TRADE_ADMIN_W;   // 잉팔잉사는 일반 모드와 관리자 모드가 똑같이 보인다(소분 가능은 O 가 아니라 개수)
@@ -108,7 +113,7 @@
   // 지금 화면에 나오는 행 id (순서대로). 잉팔잉사는 소분 가능이 적혀 있는 행만.
   // 보유 잉크의 본병/소분 필터 ('' = 전체, '본병' / '소분'): 제목 줄의 본병/소분 칸 chevron 으로 고른다. 관리자 모드(본병/소분 열이 보일 때)에서만 적용되고, 화면에 다시 들어오면 전체로 돌아온다.
   let kindFilter = '';
-  const kindFilterOn = () => !isTrade() && !!kindFilter && isAdminMode();
+  const kindFilterOn = () => !isTrade() && !!kindFilter && isAdminMode() && !ckOn();   // CHECKLIST MODE 에는 본병/소분 열이 없어서 이 필터도 쉰다
   // 발색 색 필터 ('' = 전체, 색 키, 또는 COLOR_NONE = 색을 하나도 고르지 않은 행만): 제목 줄의 발색 칸 chevron 으로 고른다. 본병/소분 필터와 같이 켜면 둘 다 맞는 행만 나온다.
   const COLOR_NONE = '__none';
   let colorFilter = '';
@@ -138,7 +143,49 @@
   let saveStatus = '';          // '' | saving | saved | error | denied
 
   const isAdminMode = () => document.documentElement.dataset.mode === 'admin';
-  const canEdit = () => isAdminMode() && loadState === 'ready' && privState === 'ready';
+  const canEdit = () => isAdminMode() && loadState === 'ready' && privState === 'ready' && !ckOn();   // CHECKLIST MODE 에서는 표를 고칠 수 없다 (체크박스만)
+  const canCheck = () => isAdminMode() && loadState === 'ready' && privState === 'ready';          // 체크박스·열 이름은 관리자 전용 데이터가 도착한 뒤에
+
+  // ── CHECKLIST MODE (관리자 전용) ──
+  // 체크한 행 id 목록과 CHECK 열 이름은 관리자 전용 문서 inkPrivate.checklist = { name, checked: [행 id, ...] } 에 저장한다 (일반 모드에서는 불러오지도 않는다).
+  // 체크 상태는 통째로(배열 전체) 저장하므로, 나중에 저장한 기기의 내용이 남는다.
+  const CK_NAME_DEFAULT = 'CHECK';
+  const CK_NAME_MAX = 12;
+  let ckChecked = new Set();
+  let ckName = CK_NAME_DEFAULT;
+  const cleanCkName = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, CK_NAME_MAX) || CK_NAME_DEFAULT;
+  function loadChecklist() {
+    const c = (privData && privData.checklist) || {};
+    ckChecked = new Set(Array.isArray(c.checked) ? c.checked.filter((x) => typeof x === 'string') : []);
+    ckName = cleanCkName(c.name);
+  }
+  function resetChecklistState() { ckChecked = new Set(); ckName = CK_NAME_DEFAULT; }
+  function queueCheck() {
+    pending.set('@check', { check: true });
+    setStatus('saving');
+    scheduleFlush(SAVE_DELAY);
+  }
+  function syncCheck(tr) {
+    const b = tr.querySelector('.chk');
+    if (!b) return;
+    b.checked = ckChecked.has(tr.dataset.id);
+    b.disabled = !canCheck();
+  }
+  function syncCheckHead() {
+    if (!root) return;
+    root.querySelectorAll('.ck-name').forEach((i) => {
+      if (document.activeElement !== i) i.value = ckName;
+      i.readOnly = !canCheck();
+    });
+    if (ckResetBtn) ckResetBtn.hidden = !(ckOn() && canCheck());
+  }
+  function resetChecks() {
+    if (!canCheck() || !ckChecked.size) return;
+    if (!window.confirm('체크를 모두 해제할까요?')) return;
+    ckChecked.clear();
+    if (root) root.querySelectorAll('.chk').forEach((b) => { b.checked = false; });
+    queueCheck();
+  }
   const hasText = (v) => { const s = String(v == null ? '' : v).trim(); return !!s && s !== '0'; };
   const esc = (s) => String(s).replace(/[&"'<>]/g, (c) => `&#${c.charCodeAt(0)};`);
   const newId = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -215,6 +262,7 @@
       const privDel = {};   // 공개 문서로 옮긴 뒤에 관리자 전용 문서에서 지울 예전 값 (공개 저장이 성공한 다음에만 지움)
       const privTop = {};   // 관리자 전용 문서의 맨 위 필드 (판매 완료 알림)
       batch.forEach(([, e]) => {
+        if (e.check) { privTop.checklist = { name: ckName, checked: [...ckChecked].filter((id) => data[id]) }; return; }   // CHECKLIST MODE: 저장하는 순간의 체크 목록·열 이름 (지워진 행은 뺌)
         if (e.sold) return;   // 판매 완료 알림은 아래에서 서버의 최신 목록과 합쳐서 저장
         if (e.soldSeen !== undefined) { privTop.soldSeen = e.soldSeen; return; }
         if (e.order) { pub.order = e.order; return; }
@@ -359,6 +407,7 @@
   function dropPrivate() {
     privData = null;
     privState = 'idle';
+    resetChecklistState();
     soldLog = [];
     soldSeen = 0;
     soldNew = [];
@@ -404,6 +453,7 @@
       privState = 'ready';
       soldLog = cleanSoldLog(privData.soldLog);
       soldSeen = Number(privData.soldSeen) || 0;
+      loadChecklist();
       soldNew = soldLsRead();   // 지난번에 저장이 끝나기 전에 닫혔다면 여기서 이어서 저장
       if (soldNew.length) { soldLog = mergeSold(soldLog, soldNew); pending.set('@sold', { sold: true }); setStatus('saving'); scheduleFlush(0); }
       mergePrivate();
@@ -558,6 +608,7 @@
 
   function rowHtml(id, n) {
     const cells = COLUMNS.map((c) => {
+      if (c.checkbox) return `<td class="c-check col-${c.key}"><input class="chk" type="checkbox" aria-label="${esc(ckName)} ${n}행" disabled></td>`;
       if (c.key === 'level') return `<td class="c-level col-level"><div class="bars">${lineHtml()}</div></td>`;
       if (c.key === 'swatch') return `<td class="c-swatch col-swatch"><span class="swatch"></span></td>`;
       if (c.toggle) return `<td class="c-switch col-${c.key}"><button class="pill-switch" type="button" role="switch" aria-checked="false" data-sw="${c.key}" aria-label="${c.label} ${n}행" tabindex="-1"><i aria-hidden="true"></i></button></td>`;
@@ -748,8 +799,24 @@
   let searchTopBox = null;   // 보유 잉크 상단 바(데스크톱)의 ink search 칸
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
+  let ckResetBtn = null;     // CHECKLIST MODE 일 때만 보이는 상단 바의 [체크 모두 해제] 버튼 (알림 버튼 바로 왼쪽)
+
+  const RESET_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+  function createCkReset(topbar) {
+    ckResetBtn = document.createElement('button');
+    ckResetBtn.className = 'icon-btn';
+    ckResetBtn.type = 'button';
+    ckResetBtn.hidden = true;
+    ckResetBtn.title = '체크 모두 해제';
+    ckResetBtn.setAttribute('aria-label', '체크 모두 해제');
+    ckResetBtn.innerHTML = RESET_ICON;
+    ckResetBtn.addEventListener('click', resetChecks);
+    topbar.appendChild(ckResetBtn);
+  }
 
   function teardownBrandDrawer() {
+    if (ckResetBtn) ckResetBtn.remove();
+    ckResetBtn = null;
     closeBell(false);
     if (bellMenu) bellMenu.remove();
     bellMenu = null;
@@ -937,9 +1004,10 @@
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
     if (isTrade()) {                       // 잉팔잉사에는 브랜드 목록이 없다. 상단 바 오른쪽에 교환(⟳) 버튼, 관리자 모드에서는 그 오른쪽에 이미지 저장 버튼
+      createCkReset(topbar);
       createBell(topbar);
       helpTopBtn = document.createElement('button');
-      helpTopBtn.className = 'icon-btn';
+      helpTopBtn.className = 'icon-btn ck-hide';   // CHECKLIST MODE 에서는 숨김
       helpTopBtn.type = 'button';
       helpTopBtn.title = '교환 목록 보기';
       helpTopBtn.setAttribute('aria-label', '교환 목록 보기');
@@ -961,7 +1029,7 @@
     searchTopBox = makeSearchBox();
     topbar.appendChild(searchTopBox);
     foldTopBtn = document.createElement('button');
-    foldTopBtn.className = 'fold-top';
+    foldTopBtn.className = 'fold-top ck-hide';   // CHECKLIST MODE 에서는 숨김 (소분 가능·잉팔잉사·가격 / 비고 열이 없어서)
     foldTopBtn.type = 'button';
     foldTopBtn.hidden = !isAdminMode();
     foldTopBtn.title = foldOpen ? '비고 열 보기' : '소분 가능·잉팔잉사·가격 열 보기';
@@ -969,6 +1037,7 @@
     foldTopBtn.innerHTML = '<svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="fold-lbl">' + (foldOpen ? '비고' : '소분 여부') + '</span>';
     foldTopBtn.addEventListener('click', () => setFold(!foldOpen));
     topbar.appendChild(foldTopBtn);
+    createCkReset(topbar);                 // CHECKLIST MODE 의 체크 모두 해제 버튼 (그때는 알림·정렬 버튼이 숨어서 검색창 바로 오른쪽에 온다)
     createBell(topbar);                    // 알림 버튼은 정렬 버튼 바로 왼쪽
     sortTopBtn = document.createElement('button');
     sortTopBtn.className = 'icon-btn sort-btn';     // 알림 버튼과 같은 모양 (박스·배경 없이 아이콘만)
@@ -1206,7 +1275,7 @@
   }
 
   async function maybeShowNotice() {
-    if (!isTrade() || !window.INKNOTICE) return;
+    if (!isTrade() || !window.INKNOTICE || ckOn()) return;   // CHECKLIST MODE 에서는 처음 접속 안내 창을 띄우지 않는다
     for (let t = 0; t < 30 && loadState !== 'ready' && loadState !== 'error'; t++) await new Promise((r) => setTimeout(r, 100));   // 저장된 글이 도착할 때까지 잠깐(최대 3초) 기다림
     if (!root || !isTrade()) return;                                   // 그 사이 다른 화면으로 옮겼으면 그만
     if (!noticeNonEmpty()) return;                                      // 안내 글이 비어 있으면 처음 접속 때는 띄우지 않음
@@ -1484,6 +1553,7 @@
   });
 
   function fillRow(row) {
+    syncCheck(row);
     syncSwatch(row);
     const d = data[row.dataset.id];
     if (!d) return;
@@ -1529,6 +1599,8 @@
     });
     root.querySelectorAll('.pick').forEach((p) => { p.tabIndex = edit ? 0 : -1; });
     root.querySelectorAll('.pill-switch').forEach((b) => { b.disabled = !edit; });
+    root.querySelectorAll('.chk').forEach((b) => { b.disabled = !canCheck(); });
+    syncCheckHead();
     root.classList.toggle('is-editable', edit);
     if (sortTopBtn) sortTopBtn.hidden = !edit;          // 정렬은 관리자 모드에서만 (상단 바)
     if (foldTopBtn) foldTopBtn.hidden = !isAdminMode();   // 접은글 버튼도 관리자 모드에서만
@@ -2374,6 +2446,24 @@
     });
   }
 
+  // CHECKLIST MODE 를 켜거나 끌 때: 보이는 열이 달라지므로 표 너비·배율 범위를 다시 맞추고, 고치기 가능 여부(켜지면 표는 고칠 수 없음)를 다시 적용한다.
+  let ckUnsub = null;
+  function onCheckMode() {
+    if (!root) return;
+    const w = adminW();
+    const table = root.querySelector('table.grid');
+    if (table) table.style.minWidth = w + 'px';
+    root.style.setProperty('--admin-w', w + 'px');
+    closeMenu(false);
+    closeFilterMenu(false);
+    closeColorMenu(false);
+    closeCtx();
+    clearSelection();
+    if (kindFilter) rebuildRows();   // 본병/소분 필터는 CHECKLIST MODE 에서 쉬므로 행을 다시 그림
+    applyEditable();
+    if (isTrade()) { renderInfoCard(); if (!ckOn()) maybeShowNotice(); }
+  }
+
   let etcMounted = false;       // 잉팔잉사 화면의 [기타] 표를 붙였는지
   function mount(container, which) {
     variant = which === 'trade' ? 'trade' : 'owned';
@@ -2409,6 +2499,7 @@
             <thead><tr>${COLUMNS.map((c) => {
               if (c.key === 'kind' && !isTrade()) return `<th scope="col" class="col-${c.key}"><span class="th-label">${c.label}</span><button class="th-filter" data-f="kind" type="button" title="본병/소분 골라 보기" aria-label="본병/소분 필터" aria-haspopup="listbox" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
               if (c.key === 'swatch' && !isTrade()) return `<th scope="col" class="col-${c.key} has-filter"><span class="th-label">${c.label}</span><button class="th-filter" data-f="swatch" type="button" title="색으로 골라 보기" aria-label="발색 색 필터" aria-haspopup="true" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
+              if (c.checkbox) return `<th scope="col" class="col-${c.key}"><input class="ck-name" type="text" maxlength="${CK_NAME_MAX}" value="${esc(ckName)}" title="눌러서 이름을 고칠 수 있어요" aria-label="체크 열 이름" autocomplete="off" spellcheck="false" readonly></th>`;
               return `<th scope="col" class="col-${c.key}">${colLabel(c)}</th>`;
             }).join('')}</tr></thead>
             <tbody>${rowsHtml()}</tbody>
@@ -2478,6 +2569,37 @@
       const tr = sw.closest('tr');
       setCanPortion(tr, !canPortionOf(tr.dataset.id));
     });
+
+    // CHECKLIST MODE: 체크박스를 누르면 바로 저장, 열 이름(머리글 칸)은 고치고 나면 저장
+    tbody.addEventListener('click', (e) => {   // 체크박스 둘레의 칸을 눌러도 체크 (폰에서 누르기 쉽게)
+      const td = e.target.closest('td.c-check');
+      const b = td && td.querySelector('.chk');
+      if (b && e.target !== b && !b.disabled) b.click();
+    });
+    tbody.addEventListener('change', (e) => {
+      const b = e.target.closest('.chk');
+      if (!b) return;
+      if (!canCheck()) { b.checked = !b.checked; return; }
+      const id = b.closest('tr').dataset.id;
+      if (b.checked) ckChecked.add(id); else ckChecked.delete(id);
+      queueCheck();
+    });
+    const ckHead = container.querySelector('.ck-name');
+    if (ckHead) {
+      ckHead.addEventListener('change', () => {
+        if (!canCheck()) { ckHead.value = ckName; return; }
+        ckName = cleanCkName(ckHead.value);
+        ckHead.value = ckName;
+        queueCheck();
+      });
+      ckHead.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'Enter') { e.preventDefault(); ckHead.blur(); }
+        else if (e.key === 'Escape') { ckHead.value = ckName; ckHead.blur(); }
+      });
+    }
+    if (ckUnsub) ckUnsub();
+    ckUnsub = window.INKCHECK ? window.INKCHECK.subscribe(onCheckMode) : null;
 
     // 칸에 커서가 들어가면 그 칸을 선택
     tbody.addEventListener('focusin', (e) => {
@@ -2708,6 +2830,7 @@
   }
 
   function unmount() {
+    if (ckUnsub) { ckUnsub(); ckUnsub = null; }
     finalizeSold();   // 다른 화면으로 가기 전에 비운 잉크 세기
     if (etcMounted && window.INKVENTORY_ETC) window.INKVENTORY_ETC.unmount();
     etcMounted = false;
