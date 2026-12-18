@@ -48,26 +48,28 @@
     { key: 'canPortion', label: '소분 가능', width: 84, toggle: true },              // 알약 모양 스위치 (켜짐 = 소분 가능). 글자 칸이 아니라서 공개 문서의 canPortion(true/false)로 저장
     { key: 'portions', label: '잉팔잉사 (5ml)', width: 67, max: 20, lockable: true },     // 예전 '소분 가능 (5ml)' 열(개수). 보유 잉크·잉팔잉사 화면 모두 같은 제목
     { key: 'price',    label: '가격',            width: 64, max: 50, lockable: true },      // 숫자 네 자리가 딱 맞는 너비
-    { key: 'check',    label: 'CHECK',           width: 84, checkbox: true },             // CHECKLIST MODE(관리자 전용)에서만 보이는 열: 체크박스. 열 이름은 관리자가 고칠 수 있다 (ckName)
+    // CHECKLIST MODE(관리자 전용)에서만 보이는 체크박스 열 두 개. 열 이름은 관리자가 고칠 수 있다 (ckNames)
+    { key: 'check',    label: 'CHECK1',          width: 84, checkbox: 1 },
+    { key: 'check2',   label: 'CHECK2',          width: 84, checkbox: 2 },
   ];
   // CHECKLIST MODE 가 켜지면 이 열만 보인다 (잉팔잉사에는 소분 가능 열이 없다). 나머지 열 숨기기는 CSS html[data-checklist]
-  const CK_COLS = ['brand', 'name', 'swatch', 'canPortion', 'check'];
+  const CK_COLS = ['brand', 'name', 'swatch', 'level', 'canPortion', 'check', 'check2'];
   const ckOn = () => !!(window.INKCHECK && window.INKCHECK.on());
   const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
   const FOLD_HIDDEN_CLOSED = ['canPortion', 'portions', 'price'];
   const FOLD_HIDDEN_OPEN = ['note'];
   let foldOpen = true;          // 접은글: true = 소분 가능·잉팔잉사·가격 열 보임 (화면에 들어올 때마다 이 상태로 시작), false = 비고 열 보임
-  const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) || c.key === 'check' ? 0 : c.width), 0);
+  const ownedAdminW = (open) => COLUMNS.reduce((sum, c) => sum + ((open ? FOLD_HIDDEN_OPEN : FOLD_HIDDEN_CLOSED).includes(c.key) || c.checkbox ? 0 : c.width), 0);
   const LEVEL_COL = COLUMNS.findIndex((c) => c.key === 'level');
   const BAR_MIN = 180;        // 막대 최소 길이(px). 항상 10의 배수
   const BAR_MIN_DESKTOP = 140; // 데스크톱 관리자 배치: 브랜드 열을 40px 넓힌 만큼 잔량 열이 좁아져 막대 최소 길이도 40px 줄임
   const MAX_BARS = 6;         // 한 칸에 둘 수 있는 막대(병) 수의 안전 상한. 보통은 3개 이내
   // 일반 모드 배치: 가격 열은 없애고, 잔량 열은 내용 없이 펄 칸 색으로 채운다. 소분 가능 열은 좁게(O 표시만). (CSS html[data-layout="normal"])
-  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' || c.key === 'check' ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
+  const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' || c.checkbox ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
-  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
-  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !(c.key === 'canPortion' && variant === 'trade') ? c.width : 0), 0);   // CHECKLIST MODE 의 표 너비
+  const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check', 'check2'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
+  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !((c.key === 'canPortion' || c.key === 'level') && variant === 'trade') ? c.width : 0), 0);   // CHECKLIST MODE 의 표 너비
   const adminW = () => (ckOn() ? ckW() : variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면, 또는 CHECKLIST MODE 를 켜면 달라짐)
   const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'canPortion' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
@@ -149,40 +151,44 @@
   // ── CHECKLIST MODE (관리자 전용) ──
   // 체크한 행 id 목록과 CHECK 열 이름은 관리자 전용 문서 inkPrivate.checklist = { name, checked: [행 id, ...] } 에 저장한다 (일반 모드에서는 불러오지도 않는다).
   // 체크 상태는 통째로(배열 전체) 저장하므로, 나중에 저장한 기기의 내용이 남는다.
-  const CK_NAME_DEFAULT = 'CHECK';
+  const CK_NAME_DEFAULTS = ['CHECK1', 'CHECK2'];   // 체크박스 열 두 개의 처음 이름
   const CK_NAME_MAX = 12;
-  let ckChecked = new Set();
-  let ckName = CK_NAME_DEFAULT;
-  const cleanCkName = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, CK_NAME_MAX) || CK_NAME_DEFAULT;
+  let ckChecked = [new Set(), new Set()];
+  let ckNames = CK_NAME_DEFAULTS.slice();
+  const cleanCkName = (v, i) => {
+    const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, CK_NAME_MAX);
+    return !t || (i === 0 && t === 'CHECK') ? CK_NAME_DEFAULTS[i] : t;   // 예전에 열이 하나였을 때의 처음 이름 CHECK 는 CHECK1 로
+  };
+  const idSet = (v) => new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   function loadChecklist() {
     const c = (privData && privData.checklist) || {};
-    ckChecked = new Set(Array.isArray(c.checked) ? c.checked.filter((x) => typeof x === 'string') : []);
-    ckName = cleanCkName(c.name);
+    ckChecked = [idSet(c.checked), idSet(c.checked2)];
+    ckNames = [cleanCkName(c.name, 0), cleanCkName(c.name2, 1)];
   }
-  function resetChecklistState() { ckChecked = new Set(); ckName = CK_NAME_DEFAULT; }
+  function resetChecklistState() { ckChecked = [new Set(), new Set()]; ckNames = CK_NAME_DEFAULTS.slice(); }
   function queueCheck() {
     pending.set('@check', { check: true });
     setStatus('saving');
     scheduleFlush(SAVE_DELAY);
   }
   function syncCheck(tr) {
-    const b = tr.querySelector('.chk');
-    if (!b) return;
-    b.checked = ckChecked.has(tr.dataset.id);
-    b.disabled = !canCheck();
+    tr.querySelectorAll('.chk').forEach((b) => {
+      b.checked = ckChecked[Number(b.dataset.ck)].has(tr.dataset.id);
+      b.disabled = !canCheck();
+    });
   }
   function syncCheckHead() {
     if (!root) return;
     root.querySelectorAll('.ck-name').forEach((i) => {
-      if (document.activeElement !== i) i.value = ckName;
+      if (document.activeElement !== i) i.value = ckNames[Number(i.dataset.ck)];
       i.readOnly = !canCheck();
     });
     if (ckResetBtn) ckResetBtn.hidden = !(ckOn() && canCheck());
   }
   function resetChecks() {
-    if (!canCheck() || !ckChecked.size) return;
-    if (!window.confirm('체크를 모두 해제할까요?')) return;
-    ckChecked.clear();
+    if (!canCheck() || !(ckChecked[0].size || ckChecked[1].size)) return;
+    if (!window.confirm('체크를 모두 해제할까요?')) return;   // 두 체크박스 열 모두
+    ckChecked.forEach((set) => set.clear());
     if (root) root.querySelectorAll('.chk').forEach((b) => { b.checked = false; });
     queueCheck();
   }
@@ -262,7 +268,7 @@
       const privDel = {};   // 공개 문서로 옮긴 뒤에 관리자 전용 문서에서 지울 예전 값 (공개 저장이 성공한 다음에만 지움)
       const privTop = {};   // 관리자 전용 문서의 맨 위 필드 (판매 완료 알림)
       batch.forEach(([, e]) => {
-        if (e.check) { privTop.checklist = { name: ckName, checked: [...ckChecked].filter((id) => data[id]) }; return; }   // CHECKLIST MODE: 저장하는 순간의 체크 목록·열 이름 (지워진 행은 뺌)
+        if (e.check) { privTop.checklist = { name: ckNames[0], name2: ckNames[1], checked: [...ckChecked[0]].filter((id) => data[id]), checked2: [...ckChecked[1]].filter((id) => data[id]) }; return; }   // CHECKLIST MODE: 저장하는 순간의 체크 목록·열 이름 (지워진 행은 뺌)
         if (e.sold) return;   // 판매 완료 알림은 아래에서 서버의 최신 목록과 합쳐서 저장
         if (e.soldSeen !== undefined) { privTop.soldSeen = e.soldSeen; return; }
         if (e.order) { pub.order = e.order; return; }
@@ -608,7 +614,7 @@
 
   function rowHtml(id, n) {
     const cells = COLUMNS.map((c) => {
-      if (c.checkbox) return `<td class="c-check col-${c.key}"><input class="chk" type="checkbox" aria-label="${esc(ckName)} ${n}행" disabled></td>`;
+      if (c.checkbox) return `<td class="c-check col-${c.key}"><input class="chk" type="checkbox" data-ck="${c.checkbox - 1}" aria-label="${esc(ckNames[c.checkbox - 1])} ${n}행" disabled></td>`;
       if (c.key === 'level') return `<td class="c-level col-level"><div class="bars">${lineHtml()}</div></td>`;
       if (c.key === 'swatch') return `<td class="c-swatch col-swatch"><span class="swatch"></span></td>`;
       if (c.toggle) return `<td class="c-switch col-${c.key}"><button class="pill-switch" type="button" role="switch" aria-checked="false" data-sw="${c.key}" aria-label="${c.label} ${n}행" tabindex="-1"><i aria-hidden="true"></i></button></td>`;
@@ -2499,7 +2505,7 @@
             <thead><tr>${COLUMNS.map((c) => {
               if (c.key === 'kind' && !isTrade()) return `<th scope="col" class="col-${c.key}"><span class="th-label">${c.label}</span><button class="th-filter" data-f="kind" type="button" title="본병/소분 골라 보기" aria-label="본병/소분 필터" aria-haspopup="listbox" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
               if (c.key === 'swatch' && !isTrade()) return `<th scope="col" class="col-${c.key} has-filter"><span class="th-label">${c.label}</span><button class="th-filter" data-f="swatch" type="button" title="색으로 골라 보기" aria-label="발색 색 필터" aria-haspopup="true" aria-expanded="false">${CHEVRON_DOWN}</button></th>`;
-              if (c.checkbox) return `<th scope="col" class="col-${c.key}"><input class="ck-name" type="text" maxlength="${CK_NAME_MAX}" value="${esc(ckName)}" title="눌러서 이름을 고칠 수 있어요" aria-label="체크 열 이름" autocomplete="off" spellcheck="false" readonly></th>`;
+              if (c.checkbox) return `<th scope="col" class="col-${c.key}"><input class="ck-name" type="text" data-ck="${c.checkbox - 1}" maxlength="${CK_NAME_MAX}" value="${esc(ckNames[c.checkbox - 1])}" title="눌러서 이름을 고칠 수 있어요" aria-label="체크 열 이름" autocomplete="off" spellcheck="false" readonly></th>`;
               return `<th scope="col" class="col-${c.key}">${colLabel(c)}</th>`;
             }).join('')}</tr></thead>
             <tbody>${rowsHtml()}</tbody>
@@ -2581,23 +2587,24 @@
       if (!b) return;
       if (!canCheck()) { b.checked = !b.checked; return; }
       const id = b.closest('tr').dataset.id;
-      if (b.checked) ckChecked.add(id); else ckChecked.delete(id);
+      const set = ckChecked[Number(b.dataset.ck)];
+      if (b.checked) set.add(id); else set.delete(id);
       queueCheck();
     });
-    const ckHead = container.querySelector('.ck-name');
-    if (ckHead) {
+    container.querySelectorAll('.ck-name').forEach((ckHead) => {
+      const k = Number(ckHead.dataset.ck);
       ckHead.addEventListener('change', () => {
-        if (!canCheck()) { ckHead.value = ckName; return; }
-        ckName = cleanCkName(ckHead.value);
-        ckHead.value = ckName;
+        if (!canCheck()) { ckHead.value = ckNames[k]; return; }
+        ckNames[k] = cleanCkName(ckHead.value, k);
+        ckHead.value = ckNames[k];
         queueCheck();
       });
       ckHead.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
         if (e.key === 'Enter') { e.preventDefault(); ckHead.blur(); }
-        else if (e.key === 'Escape') { ckHead.value = ckName; ckHead.blur(); }
+        else if (e.key === 'Escape') { ckHead.value = ckNames[k]; ckHead.blur(); }
       });
-    }
+    });
     if (ckUnsub) ckUnsub();
     ckUnsub = window.INKCHECK ? window.INKCHECK.subscribe(onCheckMode) : null;
 

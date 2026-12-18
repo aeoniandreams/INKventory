@@ -1178,16 +1178,16 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
 .wish-layout .grid tbody tr.is-gray .pill-switch { opacity: .45; }
 
 /* ── CHECKLIST MODE (관리자 모드 전용: 사이드바 스위치로 켜고 끔. 켜져 있으면 <html data-checklist="on">, 일반 모드에는 절대 붙지 않음) ──
-   보유 잉크·잉팔잉사 표가 브랜드 / 잉크명 / 발색 / (소분 가능) / CHECK 열만 남는다. CHECK 열은 평소(꺼져 있을 때)에는 없는 열. */
+   보유 잉크·잉팔잉사 표가 브랜드 / 잉크명 / 발색 / (잔량·소분 가능은 보유 잉크만) / CHECK1 / CHECK2 열만 남는다. CHECK 열은 평소(꺼져 있을 때)에는 없는 열. */
 .ckmode { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 14px 10px; padding: 0 2px; }
 .ckmode[hidden] { display: none; }
 .ckmode__lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
 .ckmode .pill-switch { flex: none; }
 
-.col-check { display: none; }
-html[data-checklist] col.col-check { display: table-column; }
-html[data-checklist] th.col-check, html[data-checklist] td.col-check { display: table-cell; }
-html[data-checklist] .col-kind, html[data-checklist] .col-level, html[data-checklist] .col-note,
+.col-check, .col-check2 { display: none; }
+html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { display: table-column; }
+html[data-checklist] th.col-check, html[data-checklist] td.col-check, html[data-checklist] th.col-check2, html[data-checklist] td.col-check2 { display: table-cell; }
+html[data-checklist] .col-kind, html[data-checklist] .col-note,
 html[data-checklist] .col-portions, html[data-checklist] .col-price { display: none !important; }
 html[data-checklist] main:not(.is-trade) col.col-canPortion { display: table-column !important; }
 html[data-checklist] main:not(.is-trade) th.col-canPortion, html[data-checklist] main:not(.is-trade) td.col-canPortion { display: table-cell !important; }
@@ -1195,7 +1195,7 @@ html[data-checklist] .row-add, html[data-checklist] .fold-bar, html[data-checkli
 
 /* CHECK 열: 체크박스 색은 알약 스위치와 같다 (꺼짐 #e6e9f1, 켜짐 #353c4a). 체크 무늬는 22×22 칸 정중앙(가로 6~16, 세로 7.7~14.3 → 중심 11,11)에 그린 SVG 라서 어디서나 같은 자리에 온다. */
 .grid td.c-check { padding: 0; text-align: center; cursor: pointer; }
-.grid th.col-check { padding: 0 4px; text-align: center; }
+.grid th.col-check, .grid th.col-check2 { padding: 0 4px; text-align: center; }
 .chk {
   appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle;
   width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 6px; background-color: #e6e9f1;
