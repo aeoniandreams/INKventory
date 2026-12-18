@@ -1187,7 +1187,7 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
 .col-check, .col-check2 { display: none; }
 html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { display: table-column; }
 html[data-checklist] th.col-check, html[data-checklist] td.col-check, html[data-checklist] th.col-check2, html[data-checklist] td.col-check2 { display: table-cell; }
-html[data-checklist] .col-kind, html[data-checklist] .col-note,
+html[data-checklist] .col-note,
 html[data-checklist] .col-portions, html[data-checklist] .col-price { display: none !important; }
 html[data-checklist] main:not(.is-trade) col.col-canPortion { display: table-column !important; }
 html[data-checklist] main:not(.is-trade) th.col-canPortion, html[data-checklist] main:not(.is-trade) td.col-canPortion { display: table-cell !important; }
@@ -1216,3 +1216,14 @@ html[data-checklist] .row-add, html[data-checklist] .fold-bar, html[data-checkli
 .ck-name:not([readonly]):hover { border-bottom-color: #8892ab; }
 .ck-name:not([readonly]):focus { background: #fff; border-bottom-color: var(--accent); }
 .ck-name[readonly] { cursor: default; }
+
+/* CHECKLIST MODE 의 [체크 모두 해제] 드롭다운: 어느 체크 열을 비울지 고른다 (오른쪽 숫자 = 지금 체크된 개수, 0 이면 누를 수 없음) */
+.ck-menu { position: fixed; z-index: 40; min-width: 170px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 36, .14); font-size: 13px; }
+.ck-menu[hidden] { display: none; }
+.ck-menu button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.ck-menu button:hover:not(:disabled), .ck-menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.ck-menu button:disabled { color: var(--muted); opacity: .5; cursor: default; }
+.ck-menu button i { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ck-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+html[data-checklist] col.col-name { width: 200px !important; }
+html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { width: 72px !important; }

@@ -53,7 +53,7 @@
     { key: 'check2',   label: 'CHECK2',          width: 84, checkbox: 2 },
   ];
   // CHECKLIST MODE 가 켜지면 이 열만 보인다 (잉팔잉사에는 소분 가능 열이 없다). 나머지 열 숨기기는 CSS html[data-checklist]
-  const CK_COLS = ['brand', 'name', 'swatch', 'level', 'canPortion', 'check', 'check2'];
+  const CK_COLS = ['brand', 'name', 'kind', 'swatch', 'level', 'canPortion', 'check', 'check2'];
   const ckOn = () => !!(window.INKCHECK && window.INKCHECK.on());
   const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
@@ -69,7 +69,10 @@
   const TRADE_ADMIN_W = COLUMNS.reduce((sum, c) => sum + (c.key === 'kind' || c.key === 'level' || c.key === 'canPortion' || c.checkbox ? 0 : c.width), 0);   // 잉팔잉사 관리자 배치의 표 너비 (가격 열 포함)
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
   const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check', 'check2'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
-  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !((c.key === 'canPortion' || c.key === 'level') && variant === 'trade') ? c.width : 0), 0);   // CHECKLIST MODE 의 표 너비
+  // CHECKLIST MODE 의 표 너비: 열이 많아도 데스크톱에서 CHECK 열까지 한 화면에 들어오게 잉크명·체크 열을 좁히고, 데스크톱에서는 잔량 열도 막대 최소 길이(BAR_MIN_DESKTOP)만큼만 (CSS html[data-checklist] col.col-name / col-check 와 같은 값)
+  const CK_W = { name: 200, check: 72, check2: 72 };
+  const ckColW = (c) => (c.key === 'level' && window.matchMedia('(min-width: 801px)').matches ? BAR_MIN_DESKTOP + 25 : CK_W[c.key] || c.width);
+  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !((c.key === 'canPortion' || c.key === 'level' || c.key === 'kind') && variant === 'trade') ? ckColW(c) : 0), 0);   // CHECKLIST MODE 의 표 너비
   const adminW = () => (ckOn() ? ckW() : variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면, 또는 CHECKLIST MODE 를 켜면 달라짐)
   const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'canPortion' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
@@ -115,7 +118,7 @@
   // 지금 화면에 나오는 행 id (순서대로). 잉팔잉사는 소분 가능이 적혀 있는 행만.
   // 보유 잉크의 본병/소분 필터 ('' = 전체, '본병' / '소분'): 제목 줄의 본병/소분 칸 chevron 으로 고른다. 관리자 모드(본병/소분 열이 보일 때)에서만 적용되고, 화면에 다시 들어오면 전체로 돌아온다.
   let kindFilter = '';
-  const kindFilterOn = () => !isTrade() && !!kindFilter && isAdminMode() && !ckOn();   // CHECKLIST MODE 에는 본병/소분 열이 없어서 이 필터도 쉰다
+  const kindFilterOn = () => !isTrade() && !!kindFilter && isAdminMode();
   // 발색 색 필터 ('' = 전체, 색 키, 또는 COLOR_NONE = 색을 하나도 고르지 않은 행만): 제목 줄의 발색 칸 chevron 으로 고른다. 본병/소분 필터와 같이 켜면 둘 다 맞는 행만 나온다.
   const COLOR_NONE = '__none';
   let colorFilter = '';
@@ -146,6 +149,8 @@
 
   const isAdminMode = () => document.documentElement.dataset.mode === 'admin';
   const canEdit = () => isAdminMode() && loadState === 'ready' && privState === 'ready' && !ckOn();   // CHECKLIST MODE 에서는 표를 고칠 수 없다 (체크박스만)
+  // 잔량 막대: 평소엔 고칠 수 있을 때, CHECKLIST MODE 에서는 (표의 나머지는 못 고치지만) 보유 잉크의 막대만 고칠 수 있다
+  const canBars = () => canEdit() || (ckOn() && canCheck() && !isTrade());
   const canCheck = () => isAdminMode() && loadState === 'ready' && privState === 'ready';          // 체크박스·열 이름은 관리자 전용 데이터가 도착한 뒤에
 
   // ── CHECKLIST MODE (관리자 전용) ──
@@ -184,12 +189,15 @@
       i.readOnly = !canCheck();
     });
     if (ckResetBtn) ckResetBtn.hidden = !(ckOn() && canCheck());
+    if (ckResetBtn && ckResetBtn.hidden) closeCkMenu(false);
   }
-  function resetChecks() {
-    if (!canCheck() || !(ckChecked[0].size || ckChecked[1].size)) return;
-    if (!window.confirm('체크를 모두 해제할까요?')) return;   // 두 체크박스 열 모두
-    ckChecked.forEach((set) => set.clear());
-    if (root) root.querySelectorAll('.chk').forEach((b) => { b.checked = false; });
+  function resetChecks(which) {   // which: 0 = 첫째 열, 1 = 둘째 열, 'all' = 둘 다
+    const cols = which === 'all' ? [0, 1] : [which];
+    if (!canCheck() || !cols.some((k) => ckChecked[k].size)) return;
+    const what = which === 'all' ? '모든 체크박스 열' : `"${ckNames[which]}" 열`;
+    if (!window.confirm(`${what}의 체크를 모두 해제할까요?`)) return;
+    cols.forEach((k) => ckChecked[k].clear());
+    if (root) root.querySelectorAll('.chk').forEach((b) => { if (cols.includes(Number(b.dataset.ck))) b.checked = false; });
     queueCheck();
   }
   const hasText = (v) => { const s = String(v == null ? '' : v).trim(); return !!s && s !== '0'; };
@@ -575,7 +583,7 @@
     let lines = holder.querySelectorAll('.bar-line');
     while (lines.length < levels.length) { holder.insertAdjacentHTML('beforeend', lineHtml()); lines = holder.querySelectorAll('.bar-line'); }
     while (lines.length > levels.length) { lines[lines.length - 1].remove(); lines = holder.querySelectorAll('.bar-line'); }
-    const edit = canEdit();
+    const edit = canBars();
     lines.forEach((line, i) => {
       const bar = line.querySelector('.bar');
       paintBar(bar, levels[i]);
@@ -805,6 +813,7 @@
   let searchTopBox = null;   // 보유 잉크 상단 바(데스크톱)의 ink search 칸
   let sortTopBtn = null;     // 보유 잉크 상단 바의 정렬 버튼 (저장됨 문구 오른쪽, 관리자 모드에서만)
   let foldTopBtn = null;     // 보유 잉크 상단 바의 [잉팔잉사] 접은글 버튼 (데스크톱, 관리자 모드에서만. 저장됨 문구 → 이 버튼 → 정렬 버튼 순서)
+  let ckMenu = null;         // 그 버튼이 여는 드롭다운 (어느 체크 열을 비울지)
   let ckResetBtn = null;     // CHECKLIST MODE 일 때만 보이는 상단 바의 [체크 모두 해제] 버튼 (알림 버튼 바로 왼쪽)
 
   const RESET_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
@@ -816,11 +825,52 @@
     ckResetBtn.title = '체크 모두 해제';
     ckResetBtn.setAttribute('aria-label', '체크 모두 해제');
     ckResetBtn.innerHTML = RESET_ICON;
-    ckResetBtn.addEventListener('click', resetChecks);
+    ckResetBtn.setAttribute('aria-haspopup', 'menu');
+    ckResetBtn.setAttribute('aria-expanded', 'false');
+    ckResetBtn.addEventListener('click', () => { if (ckMenu && !ckMenu.hidden) closeCkMenu(true); else openCkMenu(); });
     topbar.appendChild(ckResetBtn);
+    ckMenu = document.createElement('div');
+    ckMenu.className = 'ck-menu';
+    ckMenu.hidden = true;
+    ckMenu.setAttribute('role', 'menu');
+    ckMenu.setAttribute('aria-label', '체크 해제');
+    ckMenu.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-k]');
+      if (!b || b.disabled) return;
+      closeCkMenu(false);
+      resetChecks(b.dataset.k === 'all' ? 'all' : Number(b.dataset.k));
+    });
+    document.body.appendChild(ckMenu);
   }
 
+  // [체크 모두 해제] 버튼을 누르면 어느 열을 비울지 고르는 드롭다운이 뜬다 (CHECK1 / CHECK2 / 모두). 고르면 확인창이 한 번 더 뜬다.
+  function openCkMenu() {
+    if (!ckMenu || !ckResetBtn || !canCheck()) return;
+    const n = ckChecked.map((set) => set.size);
+    const item = (k, label, count, disabled) => `<button type="button" role="menuitem" data-k="${k}"${disabled ? ' disabled' : ''}><span>${esc(label)}</span><i>${count}</i></button>`;
+    ckMenu.innerHTML = item(0, ckNames[0], n[0], !n[0]) + item(1, ckNames[1], n[1], !n[1]) + '<hr>' + item('all', '모두', n[0] + n[1], !(n[0] + n[1]));
+    ckMenu.hidden = false;
+    ckResetBtn.setAttribute('aria-expanded', 'true');
+    const r = ckResetBtn.getBoundingClientRect();
+    const w = ckMenu.offsetWidth;
+    ckMenu.style.top = (r.bottom + 6) + 'px';
+    ckMenu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  }
+  function closeCkMenu(focusBtn) {
+    if (!ckMenu || ckMenu.hidden) return;
+    ckMenu.hidden = true;
+    if (ckResetBtn) { ckResetBtn.setAttribute('aria-expanded', 'false'); if (focusBtn) ckResetBtn.focus(); }
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!ckMenu || ckMenu.hidden || ckMenu.contains(e.target) || (ckResetBtn && ckResetBtn.contains(e.target))) return;
+    closeCkMenu(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ckMenu && !ckMenu.hidden) { e.preventDefault(); closeCkMenu(true); } });
+  window.addEventListener('resize', () => closeCkMenu(false));
+
   function teardownBrandDrawer() {
+    if (ckMenu) ckMenu.remove();
+    ckMenu = null;
     if (ckResetBtn) ckResetBtn.remove();
     ckResetBtn = null;
     closeBell(false);
@@ -1595,7 +1645,7 @@
     else if (privState !== 'idle') dropPrivate();        // 일반 모드로 돌아오면 메모리와 화면에서 지움
     if (hscrollSync) hscrollSync();                      // 일반/관리자 배치가 바뀌면 표 너비가 달라지므로 가로 스크롤 필요 여부를 다시 확인
     const edit = canEdit();
-    root.querySelectorAll('.bar').forEach((bar) => { bar.inert = !edit; bar.title = edit ? '우클릭: 막대 추가·삭제' : ''; });
+    root.querySelectorAll('.bar').forEach((bar) => { bar.inert = !canBars(); bar.title = canBars() ? '우클릭: 막대 추가·삭제' : ''; });
     if (!edit) { closeCtx(); if (colorMode === 'classify') closeColorMenu(false); }   // 색 고르기 창 중 '필터'는 일반 모드에서도 쓰므로 그대로 둠
     if (!edit) root.querySelector('.row-add').classList.remove('is-on');
     ownBody().querySelectorAll('.cell').forEach((input) => {
@@ -2152,6 +2202,8 @@
   function openCtx(x, y, tr, bi, onSwatch) {
     const el = ensureCtx();
     closeColorMenu(false);
+    const full = canEdit();   // CHECKLIST MODE 에서는 막대 추가·삭제만 (색 분류·행 추가 없음)
+    onSwatch = onSwatch && full;
     const levels = getLevels(tr.dataset.id);
     ctxTarget = { id: tr.dataset.id, bi };
     const add = el.querySelector('[data-act="add"]');
@@ -2164,7 +2216,7 @@
     add.setAttribute('aria-disabled', String(levels.length >= MAX_BARS));
     del.setAttribute('aria-disabled', String(levels.length <= 1));
     // 폰(800px 이하)에는 행 추가 아이콘이 없어서 위·아래에 행 추가도 이 메뉴에서 한다 (필터가 켜져 있으면 행 추가는 쓰지 않음)
-    const canAdd = isPhone() && !isTrade() && !anyFilterOn();
+    const canAdd = full && isPhone() && !isTrade() && !anyFilterOn();
     const above = el.querySelector('[data-act="above"]');
     const below = el.querySelector('[data-act="below"]');
     above.style.display = canAdd && order.indexOf(tr.dataset.id) >= 1 ? '' : 'none';   // 맨 윗줄 위에는 추가하지 않는다 (전의 행 추가 아이콘과 같음)
@@ -2187,7 +2239,7 @@
   function runCtx(act) {
     const t = ctxTarget;
     closeCtx();
-    if (!t || !root || !canEdit()) return;
+    if (!t || !root || !(canEdit() || ((act === 'add' || act === 'del') && canBars()))) return;
     if (act === 'row') { deleteRow(t.id); return; }
     if (act === 'above' || act === 'below') {
       const i = order.indexOf(t.id);
@@ -2465,7 +2517,6 @@
     closeColorMenu(false);
     closeCtx();
     clearSelection();
-    if (kindFilter) rebuildRows();   // 본병/소분 필터는 CHECKLIST MODE 에서 쉬므로 행을 다시 그림
     applyEditable();
     if (isTrade()) { renderInfoCard(); if (!ckOn()) maybeShowNotice(); }
   }
@@ -2752,7 +2803,7 @@
     // 잔량 막대 우클릭(키보드는 메뉴 키 / Shift+F10) → 막대 추가·삭제 메뉴
     tbody.addEventListener('contextmenu', (e) => {
       const tr = e.target.closest('tr');
-      if (!tr || !canEdit() || isTrade()) return;      // 잉팔잉사·일반 모드에서는 브라우저 기본 메뉴 그대로
+      if (!tr || isTrade() || !(canEdit() || (canBars() && e.target.closest('.bar-line')))) return;      // 잉팔잉사·일반 모드에서는 브라우저 기본 메뉴 그대로 (CHECKLIST MODE 에서는 막대 위에서만)
       e.preventDefault();
       cancelLongPress();
       const line = e.target.closest('.bar-line');
@@ -2768,10 +2819,11 @@
     tbody.addEventListener('click', (e) => { if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
     // 터치(폰): 칸을 길게 누르면 같은 메뉴. (iOS 는 contextmenu 이벤트가 없어서 직접 감시)
     tbody.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || !canEdit()) return;
+      if (e.pointerType === 'mouse' || !canBars()) return;
+      const full = canEdit();   // CHECKLIST MODE 에서는 막대만 (행 메뉴·색 분류는 없음)
       const line = e.target.closest('.bar-line');
-      const sw = !line && !isTrade() ? e.target.closest('td.c-swatch') : null;   // 발색 칸을 길게 눌러도 같은 메뉴 (색 분류 선택)
-      const cellTd = !isTrade() ? e.target.closest('td') : null;                 // 어느 칸이든 길게 누르면 행 메뉴 (WISH / ARRIVALS 와 같음)
+      const sw = full && !line && !isTrade() ? e.target.closest('td.c-swatch') : null;   // 발색 칸을 길게 눌러도 같은 메뉴 (색 분류 선택)
+      const cellTd = full && !isTrade() ? e.target.closest('td') : null;                 // 어느 칸이든 길게 누르면 행 메뉴 (WISH / ARRIVALS 와 같음)
       if (!line && !sw && !cellTd) return;
       cancelLongPress();
       longPress = {
@@ -2820,7 +2872,7 @@
     // 잔량 막대 클릭
     tbody.addEventListener('click', (e) => {
       const seg = e.target.closest('.seg');
-      if (!seg || !canEdit()) return;
+      if (!seg || !canBars()) return;
       if (suppressClick) { suppressClick = false; return; }          // 길게 눌러 메뉴를 연 직후의 클릭은 잔량을 바꾸지 않음
       const row = seg.closest('tr');
       const id = row.dataset.id;
