@@ -53,7 +53,7 @@
     { key: 'check2',   label: 'CHECK2',          width: 84, checkbox: 2 },
   ];
   // CHECKLIST MODE 가 켜지면 이 열만 보인다 (잉팔잉사에는 소분 가능 열이 없다). 나머지 열 숨기기는 CSS html[data-checklist]
-  const CK_COLS = ['brand', 'name', 'kind', 'swatch', 'level', 'canPortion', 'check', 'check2'];
+  const CK_COLS = ['brand', 'name', 'kind', 'swatch', 'level', 'canPortion', 'portions', 'check', 'check2'];   // portions = 보유 잉크의 [잉팔잉사 (5ml)] 열 / 잉팔잉사의 [개수 (5ml)] 열
   const ckOn = () => !!(window.INKCHECK && window.INKCHECK.on());
   const colLabel = (c) => (c.key === 'portions' && variant === 'trade' ? '개수 (5ml)' : c.label);   // 잉팔잉사 화면에서는 개수를 뜻하는 '개수 (5ml)'
   // 보유 잉크 관리자 모드의 옆으로 접은글 [잉팔잉사]: 접힌 상태에서는 소분 가능·잉팔잉사·가격 열이 숨고, 펼치면 이 세 열이 보이고 비고 열이 숨는다.
@@ -70,8 +70,8 @@
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
   const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check', 'check2'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
   // CHECKLIST MODE 의 표 너비: 열이 많아도 데스크톱에서 CHECK 열까지 한 화면에 들어오게 잉크명·체크 열을 좁히고, 데스크톱에서는 잔량 열도 막대 최소 길이(BAR_MIN_DESKTOP)만큼만 (CSS html[data-checklist] col.col-name / col-check 와 같은 값)
-  const BAR_MIN_CK = 80;   // CHECKLIST MODE(데스크톱)에서 열이 늘어 자리가 모자라면 잔량 열(막대)이 이 길이까지 줄어든다 (막대 한 칸 8px). 줄이는 일은 잔량 열이 맡는다: 남는 너비를 가져가는 열이 잔량 열뿐이라서
-  const CK_W = { name: 200, check: 72, check2: 72 };
+  const BAR_MIN_CK = 50;   // CHECKLIST MODE(데스크톱)에서 열이 늘어 자리가 모자라면 잔량 열(막대)이 이 길이까지 줄어든다 (막대 한 칸 5px). 줄이는 일은 잔량 열이 맡는다: 남는 너비를 가져가는 열이 잔량 열뿐이라서
+  const CK_W = { name: 190, kind: 112, check: 72, check2: 72 };
   // 잔량 열은 데스크톱 보유 잉크에서 +40: 브랜드 열이 CSS 로 220px 라서 JS 의 180px 보다 40px 넓다
   const ckColW = (c) => (c.key === 'level' && window.matchMedia('(min-width: 801px)').matches ? BAR_MIN_CK + 25 + (variant === 'trade' ? 0 : 40) : CK_W[c.key] || c.width);
   const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !((c.key === 'canPortion' || c.key === 'level' || c.key === 'kind') && variant === 'trade') ? ckColW(c) : 0), 0);   // CHECKLIST MODE 의 표 너비
@@ -153,6 +153,9 @@
   const canEdit = () => isAdminMode() && loadState === 'ready' && privState === 'ready' && !ckOn();   // CHECKLIST MODE 에서는 표를 고칠 수 없다 (체크박스만)
   // 잔량 막대: 평소엔 고칠 수 있을 때, CHECKLIST MODE 에서는 (표의 나머지는 못 고치지만) 보유 잉크의 막대만 고칠 수 있다
   const canBars = () => canEdit() || (ckOn() && canCheck() && !isTrade());
+  // CHECKLIST MODE 에서도 고칠 수 있는 글자 칸: 잉팔잉사(보유 잉크) / 개수(잉팔잉사) 열만
+  const CK_EDIT_COLS = ['portions'];
+  const canCell = (key) => (canEdit() ? columnEditable(key) : ckOn() && canCheck() && CK_EDIT_COLS.includes(key));
   const canCheck = () => isAdminMode() && loadState === 'ready' && privState === 'ready';          // 체크박스·열 이름은 관리자 전용 데이터가 도착한 뒤에
 
   // ── CHECKLIST MODE (관리자 전용) ──
@@ -1651,7 +1654,7 @@
     if (!edit) { closeCtx(); if (colorMode === 'classify') closeColorMenu(false); }   // 색 고르기 창 중 '필터'는 일반 모드에서도 쓰므로 그대로 둠
     if (!edit) root.querySelector('.row-add').classList.remove('is-on');
     ownBody().querySelectorAll('.cell').forEach((input) => {
-      const ok = edit && columnEditable(input.dataset.f);
+      const ok = canCell(input.dataset.f);
       input.readOnly = !ok;
       input.tabIndex = ok ? 0 : -1;
     });
@@ -2671,7 +2674,7 @@
     // 글자 입력 → 자동 저장
     tbody.addEventListener('input', (e) => {
       const input = e.target.closest('.cell');
-      if (!input || !canEdit()) return;
+      if (!input || !canCell(input.dataset.f)) return;
       fitCell(input);
       queueSave(input.closest('tr').dataset.id, input.dataset.f, input.value);
       if (input.dataset.f === 'portions') syncPortionsMark(input.closest('tr'));
@@ -2701,7 +2704,7 @@
       } else if (e.key === 'Enter' && !isPick) {
         if (e.ctrlKey || e.altKey || e.metaKey) { e.preventDefault(); return; }   // Ctrl/Alt/Cmd + Enter: 아무 동작도 하지 않음
         if (e.shiftKey || isPhone()) {   // Shift + Enter: 줄바꿈. 폰에는 Shift 가 없으니 폰 화면에서는 그냥 Enter 가 줄바꿈 (다른 칸으로는 눌러서 이동)
-          if (!canEdit() || el.readOnly) return;
+          if (!canCell(el.dataset.f) || el.readOnly) return;
           e.preventDefault();
           if (el.maxLength > 0 && el.value.length - (el.selectionEnd - el.selectionStart) >= el.maxLength) return;
           el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end');

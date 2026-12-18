@@ -1187,10 +1187,9 @@ html[data-layout] .wish-layout .table-area { padding-left: 21px; margin-left: -8
 .col-check, .col-check2 { display: none; }
 html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { display: table-column; }
 html[data-checklist] th.col-check, html[data-checklist] td.col-check, html[data-checklist] th.col-check2, html[data-checklist] td.col-check2 { display: table-cell; }
-html[data-checklist] .col-note,
-html[data-checklist] .col-portions, html[data-checklist] .col-price { display: none !important; }
-html[data-checklist] main:not(.is-trade) col.col-canPortion { display: table-column !important; }
-html[data-checklist] main:not(.is-trade) th.col-canPortion, html[data-checklist] main:not(.is-trade) td.col-canPortion { display: table-cell !important; }
+html[data-checklist] .col-note, html[data-checklist] .col-price { display: none !important; }
+html[data-checklist] main:not(.is-trade) col.col-canPortion, html[data-checklist] main:not(.is-trade) col.col-portions { display: table-column !important; }
+html[data-checklist] main:not(.is-trade) th.col-canPortion, html[data-checklist] main:not(.is-trade) td.col-canPortion, html[data-checklist] main:not(.is-trade) th.col-portions, html[data-checklist] main:not(.is-trade) td.col-portions { display: table-cell !important; }
 html[data-checklist] .row-add, html[data-checklist] .fold-bar, html[data-checklist] .is-trade .side-col, html[data-checklist] .topbar .ck-hide { display: none !important; }
 
 /* CHECK 열: 체크박스 색은 알약 스위치와 같다 (꺼짐 #e6e9f1, 켜짐 #353c4a). 체크 무늬는 22×22 칸 정중앙(가로 6~16, 세로 7.7~14.3 → 중심 11,11)에 그린 SVG 라서 어디서나 같은 자리에 온다. */
@@ -1225,5 +1224,6 @@ html[data-checklist] .row-add, html[data-checklist] .fold-bar, html[data-checkli
 .ck-menu button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .ck-menu button i { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ck-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
-html[data-checklist] col.col-name { width: 200px !important; }
+html[data-checklist] col.col-name { width: 190px !important; }
+html[data-checklist] col.col-kind { width: 112px !important; }
 html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { width: 72px !important; }
