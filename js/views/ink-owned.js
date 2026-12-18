@@ -70,9 +70,11 @@
   const NORMAL_PORTIONS_W = 72;   // 일반 모드의 잉팔잉사(O 표시) 열 너비
   const HIDDEN_IN_NORMAL = ['price', 'kind', 'level', 'portions', 'check', 'check2'];   // 일반 모드에서 없애는 열 (잉팔잉사 열 대신 소분 가능 열이 O 표시로 보인다)
   // CHECKLIST MODE 의 표 너비: 열이 많아도 데스크톱에서 CHECK 열까지 한 화면에 들어오게 잉크명·체크 열을 좁히고, 데스크톱에서는 잔량 열도 막대 최소 길이(BAR_MIN_DESKTOP)만큼만 (CSS html[data-checklist] col.col-name / col-check 와 같은 값)
+  const BAR_MIN_CK = 80;   // CHECKLIST MODE(데스크톱)에서 열이 늘어 자리가 모자라면 잔량 열(막대)이 이 길이까지 줄어든다 (막대 한 칸 8px). 줄이는 일은 잔량 열이 맡는다: 남는 너비를 가져가는 열이 잔량 열뿐이라서
   const CK_W = { name: 200, check: 72, check2: 72 };
-  const ckColW = (c) => (c.key === 'level' && window.matchMedia('(min-width: 801px)').matches ? BAR_MIN_DESKTOP + 25 : CK_W[c.key] || c.width);
-  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !((c.key === 'canPortion' || c.key === 'level' || c.key === 'kind') && variant === 'trade') ? ckColW(c) : 0), 0);   // CHECKLIST MODE 의 표 너비
+  // 잔량 열은 데스크톱 보유 잉크에서 +40: 브랜드 열이 CSS 로 220px 라서 JS 의 180px 보다 40px 넓다
+  const ckColW = (c) => (c.key === 'level' && window.matchMedia('(min-width: 801px)').matches ? BAR_MIN_CK + 25 + (variant === 'trade' ? 0 : 40) : CK_W[c.key] || c.width);
+  const ckW = () => COLUMNS.reduce((sum, c) => sum + (CK_COLS.includes(c.key) && !(c.key === 'canPortion' && variant === 'trade') ? ckColW(c) : 0), 0);   // CHECKLIST MODE 의 표 너비
   const adminW = () => (ckOn() ? ckW() : variant === 'trade' ? TRADE_ADMIN_W : ownedAdminW(foldOpen));   // 지금 화면의 관리자 배치 표 너비 (접은글을 펼치면, 또는 CHECKLIST MODE 를 켜면 달라짐)
   const NORMAL_W = COLUMNS.reduce((sum, c) => sum + (HIDDEN_IN_NORMAL.includes(c.key) ? 0 : c.key === 'canPortion' ? NORMAL_PORTIONS_W : c.width), 0);
   // 잉팔잉사의 일반 모드 배치: 관리자 모드와 같은 열·같은 너비
@@ -150,7 +152,7 @@
   const isAdminMode = () => document.documentElement.dataset.mode === 'admin';
   const canEdit = () => isAdminMode() && loadState === 'ready' && privState === 'ready' && !ckOn();   // CHECKLIST MODE 에서는 표를 고칠 수 없다 (체크박스만)
   // 잔량 막대: 평소엔 고칠 수 있을 때, CHECKLIST MODE 에서는 (표의 나머지는 못 고치지만) 보유 잉크의 막대만 고칠 수 있다
-  const canBars = () => canEdit() || (ckOn() && canCheck() && !isTrade());
+  const canBars = () => canEdit() || (ckOn() && canCheck());
   const canCheck = () => isAdminMode() && loadState === 'ready' && privState === 'ready';          // 체크박스·열 이름은 관리자 전용 데이터가 도착한 뒤에
 
   // ── CHECKLIST MODE (관리자 전용) ──
@@ -1727,7 +1729,8 @@
     const fit = () => {
       if (document.documentElement.dataset.layout === 'normal') { positionSelection(); return; } // 일반 배치에는 막대가 없음
       const inner = th.getBoundingClientRect().width / gridZoom() - 24 - 1;   // 좌우 여백 12px씩 + 오른쪽 선 1px
-      const bar = Math.max(window.matchMedia('(min-width: 801px)').matches && !isTrade() ? BAR_MIN_DESKTOP : BAR_MIN, Math.floor(inner / STEPS) * STEPS);
+      const desktop = window.matchMedia('(min-width: 801px)').matches;
+      const bar = Math.max(desktop && ckOn() ? BAR_MIN_CK : desktop && !isTrade() ? BAR_MIN_DESKTOP : BAR_MIN, Math.floor(inner / STEPS) * STEPS);
       const ml = Math.max(0, Math.floor((inner - bar) / 2));
       table.style.setProperty('--bar-w', bar + 'px');
       table.style.setProperty('--bar-ml', ml + 'px');
@@ -2803,7 +2806,8 @@
     // 잔량 막대 우클릭(키보드는 메뉴 키 / Shift+F10) → 막대 추가·삭제 메뉴
     tbody.addEventListener('contextmenu', (e) => {
       const tr = e.target.closest('tr');
-      if (!tr || isTrade() || !(canEdit() || (canBars() && e.target.closest('.bar-line')))) return;      // 잉팔잉사·일반 모드에서는 브라우저 기본 메뉴 그대로 (CHECKLIST MODE 에서는 막대 위에서만)
+      const onBarLine = !!e.target.closest('.bar-line');
+      if (!tr || !(isTrade() ? ckOn() && canBars() && onBarLine : canEdit() || (canBars() && onBarLine))) return;      // 잉팔잉사·일반 모드에서는 브라우저 기본 메뉴 그대로 (CHECKLIST MODE 에서는 막대 위에서만)
       e.preventDefault();
       cancelLongPress();
       const line = e.target.closest('.bar-line');

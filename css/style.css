@@ -1189,6 +1189,8 @@ html[data-checklist] col.col-check, html[data-checklist] col.col-check2 { displa
 html[data-checklist] th.col-check, html[data-checklist] td.col-check, html[data-checklist] th.col-check2, html[data-checklist] td.col-check2 { display: table-cell; }
 html[data-checklist] .col-note,
 html[data-checklist] .col-portions, html[data-checklist] .col-price { display: none !important; }
+html[data-checklist] .is-trade col.col-kind, html[data-checklist] .is-trade col.col-level { display: table-column; }   /* 잉팔잉사에서도 본병/소분·잔량은 보인다 (소분 가능은 잉팔잉사에 원래 없는 열) */
+html[data-checklist] .is-trade th.col-kind, html[data-checklist] .is-trade td.col-kind, html[data-checklist] .is-trade th.col-level, html[data-checklist] .is-trade td.col-level { display: table-cell; }
 html[data-checklist] main:not(.is-trade) col.col-canPortion { display: table-column !important; }
 html[data-checklist] main:not(.is-trade) th.col-canPortion, html[data-checklist] main:not(.is-trade) td.col-canPortion { display: table-cell !important; }
 html[data-checklist] .row-add, html[data-checklist] .fold-bar, html[data-checklist] .is-trade .side-col, html[data-checklist] .topbar .ck-hide { display: none !important; }
